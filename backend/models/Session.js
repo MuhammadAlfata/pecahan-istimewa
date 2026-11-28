@@ -5,7 +5,15 @@ const questionDetailSchema = new mongoose.Schema({
   userAnswer: String,
   correctAnswer: String,
   isCorrect: Boolean,
-  timeTakenMs: Number
+  timeTakenMs: Number,
+  // Telemetri diagnostik komprehensif
+  op: { type: String, default: null }, // 'add' | 'sub' | 'mul' | 'div'
+  numA: { type: Number, default: null },
+  numB: { type: Number, default: null },
+  placeValueLevel: { type: String, default: null }, // 'satuan' | 'puluhan' | 'ratusan'
+  hasCarryOrBorrow: { type: Boolean, default: false },
+  errorType: { type: String, default: null }, // 'timeout' | 'conceptual' | 'near_miss' | null
+  sessionIndex: { type: Number, default: 0 },
 });
 
 const sessionSchema = new mongoose.Schema({

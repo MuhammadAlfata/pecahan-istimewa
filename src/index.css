@@ -1,0 +1,256 @@
+@import "tailwindcss";
+
+:root {
+  /* Quizlet Style Reference Tokens */
+  --color-iris-bolt: #4255ff;
+  --color-iris-hover: #3244eb;
+  --color-ink-charcoal: #282e3e;
+  --color-deep-indigo: #2e3856;
+  --color-slate-veil: #586380;
+  --color-fog-mist: #939bb4;
+  --color-pure-black: #000000;
+  --color-chalk-canvas: #f6f7fb;
+  --color-paper-white: #ffffff;
+  --color-lilac-wash: #edefff;
+  --color-mist-border: #d9dde8;
+  --color-control-border: #737d9c;
+
+  /* 4 Decorative Feature Card Pastels (Hero practice cards only) */
+  --pastel-cyan: #c8f2f8;
+  --pastel-violet: #dbdfff;
+  --pastel-peach: #ffe2cc;
+  --pastel-magenta: #ffd6ec;
+
+  /* Functional quiz state feedback */
+  --color-correct: #18794e;
+  --color-correct-bg: #e8f7ef;
+  --color-wrong: #c62828;
+  --color-wrong-bg: #fdecec;
+
+  /* Shadows */
+  --shadow-md: rgba(40, 46, 62, 0.1) 0px 4px 16px 0px;
+  --shadow-sm: rgba(40, 46, 62, 0.1) 0px 2px 4px 0px;
+}
+
+@layer base {
+  html {
+    font-family: 'Nunito Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-weight: 400;
+    background-color: var(--color-chalk-canvas);
+    color: var(--color-ink-charcoal);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    caret-color: var(--color-iris-bolt);
+  }
+
+  html.lenis,
+  html.lenis body {
+    height: auto;
+  }
+
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+
+  .lenis.lenis-stopped {
+    overflow: hidden;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-chalk-canvas);
+    color: var(--color-ink-charcoal);
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: var(--color-iris-bolt);
+    color: var(--color-paper-white);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--color-chalk-canvas);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-fog-mist);
+    border: 2px solid var(--color-chalk-canvas);
+    border-radius: 200px;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  /* Slate Veil keeps placeholder >= 4.5:1 WCAG AA while matching Quizlet's cool slate tone */
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-slate-veil);
+    opacity: 1;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-iris-bolt);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-math {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Quizlet Study Set / Content Card (8px radius, #fff, 1px #d9dde8, gentle shadow) */
+.qz-card {
+  background-color: var(--color-paper-white);
+  border: 1px solid var(--color-mist-border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+}
+
+/* Quizlet Feature Category Card (24px radius, solid pastel fill) */
+.qz-feature-card {
+  border-radius: 24px;
+  box-shadow: var(--shadow-md);
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group:hover .qz-feature-lift {
+  transform: translateY(-3px);
+}
+
+/* Quizlet Filled Pill Button (#4255ff, 200px pill, weight 600) */
+.qz-btn-pill {
+  background-color: var(--color-iris-bolt);
+  color: var(--color-paper-white);
+  font-weight: 600;
+  border-radius: 200px;
+  box-shadow: var(--shadow-sm);
+  transition: background-color 160ms ease, transform 140ms ease;
+}
+
+.qz-btn-pill:hover:not(:disabled) {
+  background-color: var(--color-iris-hover);
+}
+
+/* Quizlet Ghost Outlined Pill Button */
+.qz-btn-pill-outline {
+  background-color: var(--color-paper-white);
+  color: var(--color-iris-bolt);
+  border: 1px solid var(--color-iris-bolt);
+  font-weight: 600;
+  border-radius: 200px;
+  transition: background-color 160ms ease;
+}
+
+.qz-btn-pill-outline:hover:not(:disabled) {
+  background-color: var(--color-lilac-wash);
+}
+
+/* Quizlet 4px Utility Button */
+.qz-btn-utility {
+  background-color: var(--color-paper-white);
+  color: var(--color-ink-charcoal);
+  border: 1px solid var(--color-mist-border);
+  font-weight: 600;
+  border-radius: 4px;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.qz-btn-utility:hover:not(:disabled) {
+  background-color: var(--color-chalk-canvas);
+  border-color: var(--color-control-border);
+}
+
+/* Quizlet 4px Input */
+.qz-input {
+  background-color: var(--color-paper-white);
+  color: var(--color-ink-charcoal);
+  border: 1px solid var(--color-control-border);
+  border-radius: 4px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.qz-input:focus {
+  border-color: var(--color-iris-bolt);
+  box-shadow: 0 0 0 3px var(--color-lilac-wash);
+  outline: none;
+}
+
+/* Quizlet 40px Circular Carousel Arrow */
+.qz-circle-arrow {
+  width: 44px;
+  height: 44px;
+  border-radius: 200px;
+  background-color: var(--color-paper-white);
+  border: 1px solid var(--color-mist-border);
+  color: var(--color-ink-charcoal);
+  box-shadow: var(--shadow-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.qz-circle-arrow:hover:not(:disabled) {
+  background-color: var(--color-lilac-wash);
+  border-color: var(--color-iris-bolt);
+}
+
+/* 3D Flashcard Flip */
+.card-scene {
+  perspective: 1200px;
+}
+
+.card-flipper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-face-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group:hover .qz-feature-lift {
+    transform: none;
+  }
+}
