@@ -7,8 +7,9 @@
     "dev": "node scripts/dev.mjs",
     "dev:client": "vite",
     "dev:server": "node backend/server.js",
+    "test": "node --test backend/tests/*.test.cjs",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "node scripts/dev.mjs preview"
   },
   "dependencies": {
     "gsap": "^3.12.7",

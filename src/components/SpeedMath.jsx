@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { AnimatePresence, motion } from 'motion/react';
-import { SPEED_MATH_MATERI, formatTime, generateSpeedMathQuestion } from '../data/mathData';
+import {
+  SPEED_MATH_CORRECT_POINTS,
+  SPEED_MATH_MATERI,
+  SPEED_MATH_WRONG_PENALTY,
+  formatTime,
+  generateSpeedMathQuestion,
+  scoreSpeedMathAnswer,
+} from '../data/mathData';
 import { saveSession } from '../lib/api';
 import { AnimatedNumber, SegmentedControl, useSmoothScroll } from '../lib/motion';
 import AdditionLesson from './AdditionLesson';
@@ -9,6 +16,7 @@ import SubtractionLesson from './SubtractionLesson';
 import MultiplicationLesson from './MultiplicationLesson';
 import { IconAlert, IconBack, IconCheck, IconClock, IconNext, IconSliders } from './Icons';
 import Modal from './Modal';
+import SpeedMathResults from './SpeedMathResults';
 
 const OP_LIST = [
   { id: 'add', label: '+', fullLabel: '+ Tambah' },
@@ -150,6 +158,7 @@ export default function SpeedMath({ user, onBack }) {
   const [range, setRange] = useState(20);
   const [allowNegative, setAllowNegative] = useState(false);
   const [examTimeMin, setExamTimeMin] = useState(1);
+  const [examTimeInput, setExamTimeInput] = useState(1);
   const [targetScoreInput, setTargetScoreInput] = useState('');
   const [targetScore, setTargetScore] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -168,15 +177,14 @@ export default function SpeedMath({ user, onBack }) {
 
   const isExam = subMode === 'ujian';
   const durationMs = isExam ? examTimeMin * 60000 : null;
+  const userId = user?._id;
 
   const detailsRef = useRef([]);
   const questionStartRef = useRef(Date.now());
-  const scoreRef = useRef(0);
+  const deadlineRef = useRef(null);
   const delayRef = useRef(null);
   const inputRef = useRef(null);
   const cardRef = useRef(null);
-
-  scoreRef.current = score;
 
   const loadNext = useCallback(
     (nextOps = ops, nextRange = range, nextNeg = allowNegative) => {
@@ -208,6 +216,7 @@ export default function SpeedMath({ user, onBack }) {
 
     const start = Date.now();
     const end = durationMs ? start + durationMs : null;
+    deadlineRef.current = end;
     setDisplayTime(end ? formatTime(durationMs) : '00:00');
 
     const interval = setInterval(() => {
@@ -216,28 +225,23 @@ export default function SpeedMath({ user, onBack }) {
         setDisplayTime(formatTime(remaining));
         if (remaining === 0) {
           clearInterval(interval);
-          const finalScore = scoreRef.current;
-          const totalTime = durationMs || Date.now() - start;
-          const totalAnswered = detailsRef.current.length;
-          const totalCorrect = detailsRef.current.filter((d) => d.isCorrect).length;
+          clearTimeout(delayRef.current);
+          delayRef.current = null;
+          const details = [...detailsRef.current];
+          const finalScore = details.reduce((total, item) => scoreSpeedMathAnswer(total, item.isCorrect), 0);
+          const totalTime = durationMs;
 
-          if (isExam && user?._id) {
+          if (userId) {
             saveSession({
-              userId: user._id,
+              userId,
               quizType: 'Hitung Cepat',
               totalScore: finalScore,
               totalTime,
-              questionsDetail: detailsRef.current,
+              questionsDetail: details,
             }).catch(() => {});
           }
 
-          setSummaryModal({
-            score: finalScore,
-            totalAnswered,
-            totalCorrect,
-            targetScore,
-            details: [...detailsRef.current],
-          });
+          setSummaryModal({ score: finalScore, totalTime, targetScore, details });
         }
       } else {
         setDisplayTime(formatTime(Date.now() - start));
@@ -245,7 +249,7 @@ export default function SpeedMath({ user, onBack }) {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [subMode, durationMs, timerKey, targetScore, user, isExam]);
+  }, [subMode, durationMs, timerKey, targetScore, userId]);
 
   const handleModeChange = (nextMode) => {
     setSubMode(nextMode);
@@ -291,6 +295,7 @@ export default function SpeedMath({ user, onBack }) {
 
   const applySettings = () => {
     const parsedTarget = targetScoreInput ? parseInt(targetScoreInput, 10) : 0;
+    setExamTimeMin(examTimeInput);
     setTargetScore(Number.isNaN(parsedTarget) ? 0 : Math.max(0, parsedTarget));
     setScore(0);
     detailsRef.current = [];
@@ -301,6 +306,7 @@ export default function SpeedMath({ user, onBack }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (deadlineRef.current !== null && Date.now() >= deadlineRef.current) return;
     if (reviewState) {
       loadNext();
       return;
@@ -322,9 +328,9 @@ export default function SpeedMath({ user, onBack }) {
       if (Math.abs(parsed - question.answer) <= 2) {
         errorType = 'near_miss'; // Terpeleset 1 atau 2 angka
       } else if (timeTakenMs < 1200) {
-        errorType = 'rushed'; // Menebak tergesa-gesa
+        errorType = 'rushed'; // Respons di bawah 1,2 detik
       } else {
-        errorType = 'conceptual'; // Kesalahan prosedur/dekomposisi
+        errorType = 'conceptual';
       }
     }
 
@@ -345,15 +351,14 @@ export default function SpeedMath({ user, onBack }) {
 
     pulseCard(correct);
 
+    setScore((s) => scoreSpeedMathAnswer(s, correct));
     if (correct) {
-      setScore((s) => s + 10);
-      setReviewState({ ok: true, message: 'Benar (+10).' });
+      setReviewState({ ok: true, message: `Benar (+${SPEED_MATH_CORRECT_POINTS}).` });
       delayRef.current = setTimeout(() => loadNext(), 700);
     } else {
-      setScore((s) => Math.max(0, s - 5));
       setReviewState({
         ok: false,
-        message: `Salah (-5). Kunci jawaban: ${question.answer}`,
+        message: `Salah (-${SPEED_MATH_WRONG_PENALTY}). Kunci jawaban: ${question.answer}`,
       });
       // Flash kunci jawaban sebentar (1.4 detik) lalu otomatis lanjut ke soal berikutnya
       delayRef.current = setTimeout(() => loadNext(), 1400);
@@ -534,10 +539,10 @@ export default function SpeedMath({ user, onBack }) {
                           <button
                             key={m}
                             type="button"
-                            onClick={() => setExamTimeMin(m)}
-                            aria-pressed={examTimeMin === m}
+                            onClick={() => setExamTimeInput(m)}
+                            aria-pressed={examTimeInput === m}
                             className={`min-h-[40px] px-4 text-xs sm:text-sm ${
-                              examTimeMin === m ? 'qz-btn-pill' : 'qz-btn-utility'
+                              examTimeInput === m ? 'qz-btn-pill' : 'qz-btn-utility'
                             }`}
                           >
                             {m} menit
@@ -666,112 +671,11 @@ export default function SpeedMath({ user, onBack }) {
           onBack();
         }}
         title="Hasil Ujian Hitung Cepat"
-        maxWidth="max-w-xl"
+        maxWidth="max-w-3xl"
       >
         {summaryModal && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-4 rounded-[8px] bg-[var(--color-chalk-canvas)] border border-[var(--color-mist-border)]">
-                <p className="text-xs text-[var(--color-slate-veil)]">Skor akhir</p>
-                <p className="font-math text-3xl font-bold text-[var(--color-iris-bolt)] mt-1">
-                  {summaryModal.score}
-                </p>
-              </div>
-              <div className="p-4 rounded-[8px] bg-[var(--color-chalk-canvas)] border border-[var(--color-mist-border)]">
-                <p className="text-xs text-[var(--color-slate-veil)]">Jawaban benar</p>
-                <p className="font-math text-3xl font-bold text-[var(--color-ink-charcoal)] mt-1">
-                  {summaryModal.totalCorrect} / {summaryModal.totalAnswered}
-                </p>
-              </div>
-            </div>
-
-            {summaryModal.targetScore > 0 && (
-              <p
-                className={`text-sm font-semibold p-3.5 rounded-[8px] border ${
-                  summaryModal.score >= summaryModal.targetScore
-                    ? 'bg-[var(--color-correct-bg)] border-[var(--color-correct)] text-[var(--color-correct)]'
-                    : 'bg-[var(--color-lilac-wash)] border-[var(--color-iris-bolt)] text-[var(--color-ink-charcoal)]'
-                }`}
-              >
-                {summaryModal.score >= summaryModal.targetScore
-                  ? `Target skor ${summaryModal.targetScore} tercapai!`
-                  : `Belum mencapai target skor ${summaryModal.targetScore}.`}
-              </p>
-            )}
-
-            {/* Heatmap & Diagnostik Selesai Ujian */}
-            {summaryModal.details && summaryModal.details.length > 0 && (
-              <div className="rounded-[8px] bg-[var(--color-chalk-canvas)] border border-[var(--color-mist-border)] p-4 space-y-3">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[var(--color-ink-charcoal)]">
-                    Diagnostik Butir Soal Sesi Ini ({summaryModal.details.length} soal)
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 text-[var(--color-correct)]">
-                      <span className="w-2 h-2 rounded-[2px] bg-[var(--color-correct)]" />
-                      Benar ({summaryModal.totalCorrect})
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[var(--color-wrong)]">
-                      <span className="w-2 h-2 rounded-[2px] bg-[var(--color-wrong)]" />
-                      Salah ({summaryModal.totalAnswered - summaryModal.totalCorrect})
-                    </span>
-                  </div>
-                </div>
-
-                {/* Heatmap Grid Butir Soal */}
-                <div className="flex flex-wrap gap-1.5 font-math">
-                  {summaryModal.details.map((item, idx) => {
-                    const sec = item.timeTakenMs ? (item.timeTakenMs / 1000).toFixed(1) : '-';
-                    return (
-                      <div
-                        key={idx}
-                        title={`Soal #${idx + 1}: ${item.question} | Jawabanmu: ${item.userAnswer} (Kunci: ${item.correctAnswer}) | Waktu: ${sec}s`}
-                        className={`min-w-[32px] h-8 px-1.5 rounded-[4px] border text-xs font-bold flex items-center justify-center cursor-default ${
-                          item.isCorrect
-                            ? Number(sec) > 4.5
-                              ? 'bg-[var(--color-lilac-wash)] border-[var(--color-iris-bolt)] text-[var(--color-iris-bolt)]'
-                              : 'bg-[var(--color-correct-bg)] border-[var(--color-correct)] text-[var(--color-correct)]'
-                            : 'bg-[var(--color-wrong-bg)] border-[var(--color-wrong)] text-[var(--color-wrong)]'
-                        }`}
-                      >
-                        #{idx + 1}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Catatan Soal yang Salah */}
-                {summaryModal.details.some((d) => !d.isCorrect) && (
-                  <div className="pt-2 border-t border-[var(--color-mist-border)] space-y-1.5">
-                    <span className="block text-xs font-semibold text-[var(--color-wrong)]">
-                      Catatan Evaluasi Soal yang Salah:
-                    </span>
-                    <div className="max-h-36 overflow-y-auto space-y-1 text-xs font-math">
-                      {summaryModal.details
-                        .filter((d) => !d.isCorrect)
-                        .map((err, i) => (
-                          <div
-                            key={i}
-                            className="p-2 rounded-[4px] bg-[var(--color-paper-white)] border border-[var(--color-mist-border)] flex items-center justify-between gap-2"
-                          >
-                            <span className="font-bold text-[var(--color-ink-charcoal)]">
-                              {err.question}
-                            </span>
-                            <span className="text-[var(--color-slate-veil)]">
-                              Jawabanmu:{' '}
-                              <strong className="text-[var(--color-wrong)]">{err.userAnswer}</strong>{' '}
-                              · Kunci:{' '}
-                              <strong className="text-[var(--color-correct)]">
-                                {err.correctAnswer}
-                              </strong>
-                            </span>
-                          </div>
-                        ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+            <SpeedMathResults summary={summaryModal} />
 
             <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
               <button

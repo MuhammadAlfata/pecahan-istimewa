@@ -150,7 +150,6 @@ export default function QuizFractions({ user, embedded = false, examMode = false
 
           if (examMode && user?._id) {
             saveSession({
-              userId: user._id,
               quizType: 'Tes Kilat',
               totalScore: finalScore,
               totalTime,

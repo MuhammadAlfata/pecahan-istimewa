@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import AuthForm from './components/AuthForm';
 import DivisibilityMode from './components/DivisibilityMode';
@@ -9,8 +9,10 @@ import PracticeMenu from './components/PracticeMenu';
 import ReportView from './components/ReportView';
 import Shell from './components/Shell';
 import SpeedMath from './components/SpeedMath';
-import { loginUser, registerUser } from './lib/api';
+import { fetchAuthUser, loginUser, logoutUser, registerUser } from './lib/api';
 import { SmoothScrollProvider, useSmoothScroll } from './lib/motion';
+
+const TeacherView = lazy(() => import('./components/TeacherView'));
 
 function getInitialTabFromPath() {
   const path = window.location.pathname.toLowerCase();
@@ -31,14 +33,17 @@ function StudioRoutes() {
   const { scrollToTop, prefersReducedMotion } = useSmoothScroll();
   const [activeTab, setActiveTab] = useState(getInitialTabFromPath);
   const [activeTopic, setActiveTopic] = useState(null); // null | 'fractions' | 'speedMath' | 'divisibility'
-  const [user, setUser] = useState(() => {
-    try {
-      const raw = localStorage.getItem('mathMasterUser');
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState(null);
+  const [authError, setAuthError] = useState('');
+  const authVersion = useRef(0);
+  useEffect(() => {
+    let active = true;
+    const version = authVersion.current;
+    fetchAuthUser().then(({ user: current }) => {
+      if (active && version === authVersion.current) setUser(current);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const [authModal, setAuthModal] = useState({ open: false, mode: 'login' });
 
@@ -68,8 +73,9 @@ function StudioRoutes() {
   };
 
   const saveAuthenticatedUser = (u) => {
+    authVersion.current += 1;
     setUser(u);
-    localStorage.setItem('mathMasterUser', JSON.stringify(u));
+    setAuthError('');
     setAuthModal((prev) => ({ ...prev, open: false }));
   };
 
@@ -83,16 +89,24 @@ function StudioRoutes() {
     if (data.user) saveAuthenticatedUser(data.user);
   };
 
-  const handleLogout = () => {
-    setUser(null);
-    localStorage.removeItem('mathMasterUser');
+  const handleLogout = async () => {
+    setAuthError('');
+    try {
+      await logoutUser();
+      authVersion.current += 1;
+      setUser(null);
+    } catch (error) {
+      setAuthError(error.message);
+    }
   };
+
+  const openLogin = () => setAuthModal({ open: true, mode: 'login' });
 
   const viewKey = activeTab === 'latihan' ? `latihan-${activeTopic || 'menu'}` : activeTab;
 
   const renderContent = () => {
     if (activeTab === 'peringkat') {
-      return <LeaderboardView onStartPractice={() => handleSelectTab('latihan')} />;
+      return <LeaderboardView user={user} onLogin={openLogin} onProfile={setUser} />;
     }
     if (activeTab === 'rapor') {
       return (
@@ -107,17 +121,24 @@ function StudioRoutes() {
       );
     }
     if (activeTab === 'guru') {
-      return <TeacherView />;
+      return (
+        <Suspense fallback={<p role="status">Memuat dashboard…</p>}>
+          <TeacherView key={user?._id ?? 'visitor'} user={user} onLogin={openLogin} />
+        </Suspense>
+      );
     }
 
-    if (activeTopic === 'fractions') {
-      return <FractionsTopic user={user} onBack={() => handleSelectTopic(null)} />;
-    }
-    if (activeTopic === 'speedMath') {
-      return <SpeedMath user={user} onBack={() => handleSelectTopic(null)} />;
-    }
-    if (activeTopic === 'divisibility') {
-      return <DivisibilityMode user={user} onBack={() => handleSelectTopic(null)} />;
+    if (activeTopic) {
+      const Topic = { fractions: FractionsTopic, speedMath: SpeedMath, divisibility: DivisibilityMode }[activeTopic];
+      const category = activeTopic === 'speedMath' ? 'speed' : activeTopic;
+      return (
+        <div className="space-y-4">
+          <div className="mx-auto flex max-w-2xl justify-end">
+            <a href={`/peringkat?kategori=${category}`} className="qz-btn-utility px-4 py-2 text-sm">Ranked Challenge</a>
+          </div>
+          <Topic user={user} onBack={() => handleSelectTopic(null)} />
+        </div>
+      );
     }
 
     return (
@@ -140,6 +161,7 @@ function StudioRoutes() {
       onLogout={handleLogout}
       onOpenLogin={() => setAuthModal({ open: true, mode: 'login' })}
     >
+      {authError && <p role="alert" className="mb-4 text-sm text-[var(--color-wrong)]">{authError}</p>}
       <AnimatePresence mode="wait">
         <motion.div
           key={viewKey}

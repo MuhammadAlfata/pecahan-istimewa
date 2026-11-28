@@ -1,20 +1,28 @@
 const API_URL = '/api';
 
 async function request(path, options = {}) {
+  const { headers, ...requestOptions } = options;
   const response = await fetch(`${API_URL}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options,
+    ...requestOptions,
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Math-Master': '1', ...headers },
   });
 
   let data;
   try {
     data = await response.json();
   } catch {
-    throw new Error('Respon server tidak dapat dibaca.');
+    const message = response.ok || response.status === 404
+      ? 'Endpoint API tidak tersedia pada konfigurasi aplikasi ini.'
+      : `Server API mengalami gangguan (HTTP ${response.status}).`;
+    const error = new Error(message);
+    error.status = response.ok ? 502 : response.status;
+    throw error;
   }
 
-  if (!response.ok || data.success === false) {
-    throw new Error(data.error || 'Permintaan gagal diproses oleh server.');
+  if (!response.ok || !data || typeof data !== 'object' || data.success === false) {
+    const error = new Error(data?.error || 'Permintaan gagal diproses oleh server.');
+    error.status = response.ok ? 502 : response.status;
+    throw error;
   }
 
   return data;
@@ -41,10 +49,10 @@ export function loginUser({ username, password }) {
   });
 }
 
-export function saveSession({ userId, quizType, totalScore, totalTime, questionsDetail }) {
+export function saveSession({ quizType, totalScore, totalTime, questionsDetail }) {
   return request('/session', {
     method: 'POST',
-    body: JSON.stringify({ userId, quizType, totalScore, totalTime, questionsDetail }),
+    body: JSON.stringify({ quizType, totalScore, totalTime, questionsDetail }),
   });
 }
 
@@ -52,16 +60,24 @@ export function fetchUserAnalytics(userId) {
   return request(`/analytics/${encodeURIComponent(userId)}`);
 }
 
-export function fetchLeaderboard() {
-  return request('/leaderboard');
-}
+const send = (path, body, method = 'POST') => request(path, { method, body: JSON.stringify(body) });
 
-export function fetchAdminAllData(pin) {
-  return request(`/admin/all-data?pin=${encodeURIComponent(pin)}`);
-}
+export const fetchAuthUser = () => request('/auth/me');
+export const logoutUser = () => send('/auth/logout', {});
+export const updateRankedProfile = (profile) => send('/auth/profile', profile, 'PATCH');
+export const fetchAdminAllData = () => request('/admin/all-data');
 
-export function resetAdminDatabase(pin) {
-  return request(`/admin/reset?pin=${encodeURIComponent(pin)}`, {
-    method: 'DELETE',
-  });
-}
+export const fetchLeaderboard = (filters) => request(`/leaderboard?${new URLSearchParams(filters)}`);
+export const fetchRankedChallenges = () => request('/ranked/challenges');
+const challengePath = (id) => `/ranked/challenges/${encodeURIComponent(id)}`;
+const attemptPath = (id) => `/ranked/attempts/${encodeURIComponent(id)}`;
+export const fetchRankedChallenge = (id) => request(challengePath(id));
+export const startRanked = (id, key) => send(`${challengePath(id)}/start`, { key });
+export const fetchRankedAttempt = (id) => request(attemptPath(id));
+export const submitRankedAnswer = (id, questionId, answer) => send(`${attemptPath(id)}/answer`, { questionId, answer });
+export const finishRanked = (id) => send(`${attemptPath(id)}/finish`, {});
+export const fetchRankedAdmin = (attemptId = '') => request(`/admin/ranked?attemptId=${encodeURIComponent(attemptId)}`);
+export const createRankedChallenge = (data) => send('/admin/ranked/challenges', data);
+export const changeRankedChallenge = (id, data) => send(`/admin/ranked/challenges/${encodeURIComponent(id)}`, data, 'PATCH');
+export const voidRankedChallenge = (id, reason) => send(`/admin/ranked/challenges/${encodeURIComponent(id)}/void`, { reason });
+export const reviewRankedAttempt = (id, data) => send(`/admin/ranked/attempts/${encodeURIComponent(id)}/decision`, data);

@@ -1,205 +1,106 @@
-const crypto = require('crypto');
+const crypto = require('node:crypto');
+const { promisify } = require('node:util');
 const express = require('express');
-const router = express.Router();
 const User = require('../models/User');
 const Session = require('../models/Session');
+const { issueSession, loadSession, logout, requireUser, requireRole, rateLimit } = require('../auth');
+const ranked = require('../ranked/routes');
 
-function hashPassword(password) {
+const router = express.Router();
+const scrypt = promisify(crypto.scrypt);
+const dummyHash = `${'0'.repeat(32)}:${'0'.repeat(128)}`;
+const usernameOf = (value) => typeof value === 'string' ? value.trim().toLowerCase().replace(/\s+/g, '') : '';
+const userView = ({ _id, username, nama, createdAt, publicName, leaderboardVisible, role }) =>
+  ({ _id, username, nama, createdAt, publicName, leaderboardVisible: leaderboardVisible !== false, role: role || 'student' });
+
+router.use((req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.get('X-Math-Master') !== '1') {
+    return res.status(403).json({ error: 'Permintaan lintas situs ditolak.' });
+  }
+  next();
+});
+router.use(loadSession);
+
+const limitAuth = rateLimit('auth-ip', 24, (req) => req.ip);
+const limitAccount = rateLimit('auth-account', 8, (req) => usernameOf(req.body?.username));
+router.post('/auth/register', limitAuth, limitAccount, async (req, res) => {
+  const { nama: rawName, password } = req.body ?? {};
+  const nama = typeof rawName === 'string' ? rawName.trim() : '';
+  const username = usernameOf(req.body?.username);
+  if (nama.length < 3 || nama.length > 80 || username.length < 3 || username.length > 80 ||
+      typeof password !== 'string' || password.length < 6 || password.length > 128) {
+    return res.status(400).json({ error: 'Periksa nama, username, dan panjang password.' });
+  }
+  if (await User.exists({ username })) return res.status(409).json({ error: 'Username sudah digunakan.' });
   const salt = crypto.randomBytes(16).toString('hex');
-  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `${salt}:${derived}`;
-}
-
-function verifyPassword(password, storedHash) {
-  if (!storedHash || !storedHash.includes(':')) return false;
-  const [salt, keyHex] = storedHash.split(':');
-  const keyBuffer = Buffer.from(keyHex, 'hex');
-  const derivedBuffer = crypto.scryptSync(password, salt, 64);
-  if (keyBuffer.length !== derivedBuffer.length) return false;
-  return crypto.timingSafeEqual(keyBuffer, derivedBuffer);
-}
-
-function sanitizeUser(user) {
-  return {
-    _id: user._id,
-    username: user.username,
-    nama: user.nama,
-    createdAt: user.createdAt,
-  };
-}
-
-function normalizeUsername(raw) {
-  return String(raw || '')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, '');
-}
-
-// Register User with Password
-router.post('/auth/register', async (req, res) => {
-  try {
-    const nama = String(req.body.nama || '').trim();
-    const username = normalizeUsername(req.body.username || nama);
-    const password = String(req.body.password || '');
-
-    if (nama.length < 3) {
-      return res.status(400).json({ error: 'Nama minimal 3 huruf.' });
-    }
-    if (username.length < 3) {
-      return res.status(400).json({ error: 'Username minimal 3 karakter tanpa spasi.' });
-    }
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password minimal 6 karakter.' });
-    }
-
-    let user = await User.findOne({ username });
-    if (user) {
-      if (user.passwordHash) {
-        return res.status(409).json({
-          error: 'Username sudah terdaftar. Silakan masuk menggunakan password akunmu.',
-        });
-      }
-      // Upgrade legacy passwordless account without losing past exam history
-      user.nama = nama;
-      user.passwordHash = hashPassword(password);
-      await user.save();
-      return res.status(200).json({ success: true, user: sanitizeUser(user), upgraded: true });
-    }
-
-    user = new User({
-      username,
-      nama,
-      passwordHash: hashPassword(password),
-    });
-    await user.save();
-    res.status(201).json({ success: true, user: sanitizeUser(user) });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  const key = await scrypt(password, salt, 64);
+  const user = await User.create({ username, nama, passwordHash: `${salt}:${key.toString('hex')}` });
+  await issueSession(req, res, user);
+  res.status(201).json({ success: true, user: userView(user) });
 });
 
-// Login User with Password
-router.post('/auth/login', async (req, res) => {
-  try {
-    const username = normalizeUsername(req.body.username);
-    const password = String(req.body.password || '');
-
-    if (!username || !password) {
-      return res.status(400).json({ error: 'Masukkan username dan password.' });
-    }
-
-    const user = await User.findOne({ username });
-    if (!user) {
-      return res.status(401).json({ error: 'Username atau password tidak sesuai.' });
-    }
-
-    if (!user.passwordHash) {
-      return res.status(403).json({
-        error:
-          'Akun lama ini belum memiliki password. Buka tab Daftar dan masukkan username yang sama untuk mengatur password tanpa menghapus riwayat skormu.',
-      });
-    }
-
-    if (!verifyPassword(password, user.passwordHash)) {
-      return res.status(401).json({ error: 'Username atau password tidak sesuai.' });
-    }
-
-    res.status(200).json({ success: true, user: sanitizeUser(user) });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+router.post('/auth/login', limitAuth, limitAccount, async (req, res) => {
+  const username = usernameOf(req.body?.username);
+  const { password } = req.body ?? {};
+  if (!username || username.length > 80 || typeof password !== 'string' || !password || password.length > 128) {
+    return res.status(400).json({ error: 'Masukkan username dan password.' });
   }
+  const user = await User.findOne({ username });
+  const stored = user?.passwordHash;
+  const validHash = typeof stored === 'string' && /^[a-f0-9]{32}:[a-f0-9]{128}$/.test(stored);
+  const [salt, hex] = (validHash ? stored : dummyHash).split(':');
+  const key = await scrypt(password, salt, 64);
+  if (!validHash || !crypto.timingSafeEqual(key, Buffer.from(hex, 'hex'))) {
+    return res.status(401).json({ error: 'Username atau password tidak sesuai.' });
+  }
+  await issueSession(req, res, user);
+  res.json({ success: true, user: userView(user) });
 });
 
-// Save Quiz Session
-router.post('/session', async (req, res) => {
-  try {
-    const { userId, quizType, totalScore, totalTime, questionsDetail } = req.body;
-    const newSession = new Session({
-      userId,
-      quizType,
-      totalScore,
-      totalTime,
-      questionsDetail,
-    });
-    await newSession.save();
-    res.status(201).json({ success: true, session: newSession });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+router.post('/auth/logout', logout);
+router.get('/auth/me', requireUser, (req, res) => res.json({ success: true, user: userView(req.user) }));
+router.patch('/auth/profile', requireUser, async (req, res) => {
+  const { publicName, leaderboardVisible } = req.body ?? {};
+  if (typeof publicName !== 'string' || publicName.trim().length > 40 || typeof leaderboardVisible !== 'boolean') {
+    return res.status(400).json({ error: 'Periksa nama publik dan pilihan visibilitas.' });
   }
+  const user = await User.findByIdAndUpdate(req.user._id, { publicName: publicName.trim(), leaderboardVisible }, { returnDocument: 'after' });
+  res.json({ success: true, user: userView(user) });
 });
 
-// Get Analytics for a User
-router.get('/analytics/:userId', async (req, res) => {
-  try {
-    const sessions = await Session.find({ userId: req.params.userId }).sort({ createdAt: -1 });
-    res.status(200).json({ success: true, sessions });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+router.post('/session', requireUser, async (req, res) => {
+  const { quizType, totalScore, totalTime, questionsDetail } = req.body ?? {};
+  if (typeof quizType !== 'string' || !quizType.trim() || quizType.length > 100 ||
+      !Number.isFinite(totalScore) || !Number.isFinite(totalTime) || totalTime < 0 ||
+      !Array.isArray(questionsDetail) || questionsDetail.length > 2500 ||
+      questionsDetail.some((entry) => !entry || typeof entry !== 'object' || Array.isArray(entry))) {
+    return res.status(400).json({ error: 'Data sesi pribadi tidak valid.' });
   }
+  const session = await Session.create({
+    userId: req.user._id, quizType, totalScore, totalTime, questionsDetail,
+    assessmentMode: 'personal', schemaVersion: 2, verification: 'personal-unverified',
+  });
+  res.status(201).json({ success: true, session });
 });
 
-// Get All Data for Admin Dashboard
-router.get('/admin/all-data', async (req, res) => {
-  const { pin } = req.query;
-  if (pin !== 'guru123') {
-    return res.status(401).json({ error: 'PIN Admin salah atau tidak valid.' });
-  }
-  try {
-    const users = await User.find({}, { passwordHash: 0 });
-    const sessions = await Session.find({});
-    res.status(200).json({ success: true, users, sessions });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+router.get('/analytics/:userId', requireUser, async (req, res) => {
+  if (String(req.user._id) !== req.params.userId) return res.status(403).json({ error: 'Rapor ini bersifat pribadi.' });
+  const sessions = await Session.find({ userId: req.user._id }).sort({ createdAt: -1 });
+  res.json({ success: true, sessions });
 });
 
-// Public Leaderboard API
-router.get('/leaderboard', async (req, res) => {
-  try {
-    const users = await User.find({}, { passwordHash: 0 });
-    const sessions = await Session.find({});
-
-    const userMap = {};
-    users.forEach((u) => {
-      userMap[u._id] = { nama: u.nama, totalScore: 0, totalExams: 0 };
-    });
-
-    sessions.forEach((s) => {
-      if (userMap[s.userId]) {
-        userMap[s.userId].totalScore += s.totalScore;
-        userMap[s.userId].totalExams += 1;
-      }
-    });
-
-    const leaderboard = Object.values(userMap)
-      .map((u) => ({
-        nama: u.nama,
-        totalExams: u.totalExams,
-        averageScore: u.totalExams > 0 ? Math.round(u.totalScore / u.totalExams) : 0,
-      }))
-      .filter((u) => u.totalExams > 0);
-
-    leaderboard.sort((a, b) => b.averageScore - a.averageScore);
-
-    res.status(200).json({ success: true, leaderboard: leaderboard.slice(0, 10) });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+router.get('/admin/all-data', requireRole('admin', 'teacher'), async (req, res) => {
+  const [users, sessions] = await Promise.all([User.find({}, 'nama username createdAt'), Session.find({})]);
+  res.json({ success: true, users, sessions });
 });
-
-// Reset Database API
-router.delete('/admin/reset', async (req, res) => {
-  const { pin } = req.query;
-  if (pin !== 'guru123') {
-    return res.status(401).json({ error: 'PIN Admin salah atau tidak valid.' });
-  }
-  try {
-    await User.deleteMany({});
-    await Session.deleteMany({});
-    res.status(200).json({ success: true, message: 'Database reset successfully' });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+router.use(ranked);
+router.use((error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (error.code === 11000) return res.status(409).json({ error: 'Data sudah tersedia.' });
+  if (['ValidationError', 'CastError'].includes(error.name)) return res.status(400).json({ error: 'Data tidak valid.' });
+  console.error('API failed', error.name);
+  res.status(500).json({ error: 'Terjadi gangguan server.' });
 });
 
 module.exports = router;

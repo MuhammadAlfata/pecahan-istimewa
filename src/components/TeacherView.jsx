@@ -1,8 +1,7 @@
-import { useCallback, useMemo, useState } from 'react';
-import { fetchAdminAllData, resetAdminDatabase } from '../lib/api';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { fetchAdminAllData } from '../lib/api';
 import { AnimatedNumber, SegmentedControl } from '../lib/motion';
-import { IconAlert } from './Icons';
-import Modal from './Modal';
+import RankedAdmin from './RankedAdmin';
 
 const TIME_FILTERS = [
   { id: 'all', label: 'Semua' },
@@ -11,10 +10,8 @@ const TIME_FILTERS = [
   { id: 'year', label: '1 Tahun' },
 ];
 
-export default function TeacherView() {
-  const [pinInput, setPinInput] = useState('');
-  const [verifiedPin, setVerifiedPin] = useState('');
-  const [authLoading, setAuthLoading] = useState(false);
+export default function TeacherView({ user, onLogin }) {
+  const allowed = user?.role === 'admin' || user?.role === 'teacher';
   const [authError, setAuthError] = useState('');
 
   const [users, setUsers] = useState([]);
@@ -23,39 +20,23 @@ export default function TeacherView() {
   const [showModeBreakdown, setShowModeBreakdown] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const [resetModalOpen, setResetModalOpen] = useState(false);
-  const [resetConfirmText, setResetConfirmText] = useState('');
-  const [resetStatus, setResetStatus] = useState({ loading: false, error: '' });
-
-  const loadData = useCallback(async (pinToUse) => {
+  const loadData = useCallback(async () => {
     setRefreshing(true);
+    setAuthError('');
     try {
-      const data = await fetchAdminAllData(pinToUse);
-      setUsers(data.users || []);
-      setSessions(data.sessions || []);
-      return true;
-    } catch (err) {
-      setAuthError(err.message || 'Gagal memuat data kelas.');
-      return false;
+      const data = await fetchAdminAllData();
+      setUsers(data.users);
+      setSessions(data.sessions);
+    } catch (error) {
+      setAuthError(error.message);
     } finally {
       setRefreshing(false);
     }
   }, []);
 
-  const handlePinSubmit = async (e) => {
-    e.preventDefault();
-    if (!pinInput.trim()) {
-      setAuthError('Masukkan PIN keamanan guru terlebih dahulu.');
-      return;
-    }
-    setAuthError('');
-    setAuthLoading(true);
-    const ok = await loadData(pinInput.trim());
-    setAuthLoading(false);
-    if (ok) {
-      setVerifiedPin(pinInput.trim());
-    }
-  };
+  useEffect(() => {
+    if (allowed) loadData();
+  }, [allowed, loadData]);
 
   const filteredSessions = useMemo(() => {
     if (timeFilter === 'all') return sessions;
@@ -147,77 +128,13 @@ export default function TeacherView() {
     };
   }, [users, filteredSessions]);
 
-  const handleConfirmReset = async (e) => {
-    e.preventDefault();
-    if (resetConfirmText.trim() !== 'HAPUS') {
-      setResetStatus({
-        loading: false,
-        error: 'Ketik HAPUS dengan huruf kapital untuk mengonfirmasi.',
-      });
-      return;
-    }
-    setResetStatus({ loading: true, error: '' });
-    try {
-      await resetAdminDatabase(verifiedPin);
-      setUsers([]);
-      setSessions([]);
-      setResetModalOpen(false);
-      setResetConfirmText('');
-      setResetStatus({ loading: false, error: '' });
-    } catch (err) {
-      setResetStatus({ loading: false, error: err.message || 'Gagal menghapus database.' });
-    }
-  };
-
-  if (!verifiedPin) {
+  if (!allowed) {
     return (
-      <div className="max-w-md mx-auto space-y-5">
-        <header className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-semibold text-[var(--color-ink-charcoal)]">
-            Dashboard Guru
-          </h1>
-          <p className="text-sm text-[var(--color-slate-veil)]">
-            Akses rekapitulasi rapor seluruh siswa dan pemantauan kelemahan kelas.
-          </p>
-        </header>
-
-        <form onSubmit={handlePinSubmit} className="qz-card p-6 space-y-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="teacher-pin-input"
-              className="block text-sm font-semibold text-[var(--color-ink-charcoal)]"
-            >
-              PIN keamanan guru
-            </label>
-            <input
-              id="teacher-pin-input"
-              type="password"
-              value={pinInput}
-              onChange={(e) => setPinInput(e.target.value)}
-              placeholder="Masukkan PIN kelas..."
-              className="qz-input w-full min-h-[46px] px-3.5 py-2 text-base"
-            />
-          </div>
-
-          {authError && (
-            <p
-              role="alert"
-              className="text-xs font-semibold text-[var(--color-wrong)] flex items-center gap-1.5"
-            >
-              <IconAlert className="w-4 h-4 shrink-0" />
-              <span>{authError}</span>
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={authLoading}
-            className="qz-btn-pill w-full min-h-[46px] text-sm disabled:opacity-60"
-          >
-            {authLoading ? 'Memverifikasi...' : 'Verifikasi PIN'}
-          </button>
-        </form>
-      </div>
+      <section className="qz-card mx-auto max-w-md space-y-4 p-6">
+        <h1 className="text-2xl font-semibold">Dashboard Guru</h1>
+        <p>Akses tersedia untuk akun guru atau administrator.</p>
+        {!user && <button type="button" onClick={onLogin} className="qz-btn-pill px-4 py-2">Masuk</button>}
+      </section>
     );
   }
 
@@ -236,25 +153,16 @@ export default function TeacherView() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => loadData(verifiedPin)}
+            onClick={loadData}
             disabled={refreshing}
             className="qz-btn-utility min-h-[40px] px-4 text-xs sm:text-sm disabled:opacity-60"
           >
             {refreshing ? 'Memuat...' : 'Segarkan Data'}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setResetConfirmText('');
-              setResetStatus({ loading: false, error: '' });
-              setResetModalOpen(true);
-            }}
-            className="min-h-[40px] px-4 rounded-[4px] border border-[var(--color-wrong)] bg-[var(--color-wrong-bg)] hover:opacity-90 text-xs sm:text-sm font-semibold text-[var(--color-wrong)] transition-opacity"
-          >
-            Reset Database
-          </button>
         </div>
       </header>
+      {authError && <p role="alert" className="text-[var(--color-wrong)]">{authError}</p>}
+      {user.role === 'admin' && <RankedAdmin />}
 
       <section aria-label="Ringkasan kelas" className="space-y-3">
         <div className="qz-card grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--color-mist-border)] overflow-hidden">
@@ -427,56 +335,6 @@ export default function TeacherView() {
         )}
       </section>
 
-      <Modal
-        isOpen={resetModalOpen}
-        onClose={() => setResetModalOpen(false)}
-        title="Konfirmasi Reset Database"
-        maxWidth="max-w-md"
-      >
-        <form onSubmit={handleConfirmReset} className="space-y-4">
-          <p className="text-sm text-[var(--color-ink-charcoal)] leading-relaxed">
-            Tindakan ini akan menghapus seluruh data siswa dan riwayat skor secara permanen dan tidak bisa dibatalkan.
-          </p>
-          <div className="space-y-1.5">
-            <label
-              htmlFor="reset-confirm-input"
-              className="block text-xs font-semibold text-[var(--color-ink-charcoal)]"
-            >
-              Ketik HAPUS untuk melanjutkan
-            </label>
-            <input
-              id="reset-confirm-input"
-              type="text"
-              value={resetConfirmText}
-              onChange={(e) => setResetConfirmText(e.target.value)}
-              placeholder="HAPUS"
-              autoComplete="off"
-              className="qz-input w-full min-h-[44px] px-3.5 py-2 text-sm font-semibold"
-            />
-          </div>
-          {resetStatus.error && (
-            <p role="alert" className="text-xs font-semibold text-[var(--color-wrong)]">
-              {resetStatus.error}
-            </p>
-          )}
-          <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={() => setResetModalOpen(false)}
-              className="qz-btn-utility flex-1 min-h-[44px] px-4 text-sm"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={resetStatus.loading}
-              className="flex-1 min-h-[44px] px-4 rounded-[200px] bg-[var(--color-wrong)] hover:opacity-90 disabled:opacity-60 text-white text-sm font-semibold transition-opacity"
-            >
-              {resetStatus.loading ? 'Menghapus...' : 'Hapus Permanen'}
-            </button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 }

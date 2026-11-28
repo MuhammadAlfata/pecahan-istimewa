@@ -1383,81 +1383,64 @@ export function formatTime(ms) {
   return `${minutes}:${seconds}`;
 }
 
+export const SPEED_MATH_CORRECT_POINTS = 10;
+export const SPEED_MATH_WRONG_PENALTY = 5;
+
+export function scoreSpeedMathAnswer(score, correct) {
+  return correct ? score + SPEED_MATH_CORRECT_POINTS : Math.max(0, score - SPEED_MATH_WRONG_PENALTY);
+}
+
 export function getQuestionStrategyExplanation(q) {
-  let a = q.numA;
-  let b = q.numB;
-  let op = q.op;
-
-  // Fallback parsing dari teks pertanyaan bila metadata belum lengkap
-  if (a === undefined || b === undefined || !op) {
-    const raw = String(q.question || '');
-    if (raw.includes('+')) {
-      op = 'add';
-      const parts = raw.split('+');
-      a = parseInt(parts[0], 10);
-      b = parseInt(parts[1], 10);
-    } else if (raw.includes('-') || raw.includes('−')) {
-      op = 'sub';
-      const parts = raw.split(/[-−]/);
-      a = parseInt(parts[0], 10);
-      b = parseInt(parts[1], 10);
-    } else if (raw.includes('×') || raw.includes('*') || raw.includes('x')) {
-      op = 'mul';
-      const parts = raw.split(/[×*x]/i);
-      a = parseInt(parts[0], 10);
-      b = parseInt(parts[1], 10);
-    } else if (raw.includes('÷') || raw.includes('/')) {
-      op = 'div';
-      const parts = raw.split(/[÷/]/);
-      a = parseInt(parts[0], 10);
-      b = parseInt(parts[1], 10);
-    }
+  let { numA: a, numB: b, op } = q;
+  if (!Number.isFinite(a) || !Number.isFinite(b) || !op) {
+    const match = String(q.question ?? '').match(/^\s*([+−-]?\d+)\s*([+−×*x÷/-])\s*\(?([+−-]?\d+)\)?\s*=?\s*$/i);
+    if (!match) return 'Coba hitung ulang dengan memecah bilangan berdasarkan nilai tempat.';
+    const [, left, symbol, right] = match;
+    a = Number(left.replace('−', '-'));
+    b = Number(right.replace('−', '-'));
+    op = { '+': 'add', '-': 'sub', '−': 'sub', '×': 'mul', '*': 'mul', x: 'mul', '÷': 'div', '/': 'div' }[symbol.toLowerCase()];
   }
 
-  if (Number.isNaN(a) || Number.isNaN(b)) {
-    return 'Latihan berhitung cepat dan dekomposisi nilai tempat.';
-  }
+  const format = (n) => n < 0 ? `(${n})` : String(n);
+  const placeParts = (n) => {
+    const { thousands, hundreds, tens, ones } = splitPlaceValues(n);
+    return [thousands, hundreds, tens, ones].filter(Boolean);
+  };
 
   if (op === 'mul') {
-    // Fakta dasar 1-10
-    if (a <= 10 && b <= 10) {
-      if (a === 9 || b === 9) {
-        const other = a === 9 ? b : a;
-        return `Trik Jari 9: Untuk 9 × ${other}, tekuk jari ke-${other}. Jari kiri bernilai ${other - 1} puluhan (${(other - 1) * 10}) dan kanan bernilai ${10 - other} satuan -> ${a * b}.`;
-      }
-      if (a >= 6 && b >= 6) {
-        const bent = a - 5 + (b - 5);
-        const upA = 10 - a;
-        const upB = 10 - b;
-        return `Jarimatika (6–10): Ditekuk ${bent} jari (${bent * 10}) + jari tegak (${upA} × ${upB} = ${upA * upB}) -> ${bent * 10} + ${upA * upB} = ${a * b}.`;
-      }
-      return `Fakta dasar 1–10: ${Math.min(a, b)} × ${Math.max(a, b)} = ${a * b} (Sifat komutatif).`;
+    const big = Math.max(Math.abs(a), Math.abs(b));
+    const small = Math.min(Math.abs(a), Math.abs(b));
+    if (small === 0) return 'Perkalian dengan 0 selalu menghasilkan 0.';
+    const product = big * small;
+    const sign = a < 0 || b < 0
+      ? ` Tanda kedua faktor ${a < 0 && b < 0 ? 'sama' : 'berbeda'}, jadi hasilnya ${a * b}.`
+      : '';
+    if (small === 1) return `${big} × 1 = ${big}.${sign}`;
+    if (small <= 4) {
+      const sum = Array(small).fill(big).join(' + ');
+      return `Hitung ${small} kelompok berisi ${big} dengan penjumlahan ${sum} = ${product}.${sign}`;
     }
-    // Perkalian bilangan besar dengan penjumlahan mental
-    const big = Math.max(a, b);
-    const multiplier = Math.min(a, b);
-    const pb = splitPlaceValues(big);
-    const parts = [
-      pb.hundreds > 0 ? `${pb.hundreds} × ${multiplier} = ${pb.hundreds * multiplier}` : null,
-      pb.tens > 0 ? `${pb.tens} × ${multiplier} = ${pb.tens * multiplier}` : null,
-      pb.ones > 0 ? `${pb.ones} × ${multiplier} = ${pb.ones * multiplier}` : null,
-    ].filter(Boolean);
-    return `Perkalian Mental: Pecah ${big} (${[pb.hundreds, pb.tens, pb.ones].filter((v) => v > 0).join(' + ')}). Kalikan: ${parts.join(', ')}. Gabungkan: ${a * b}.`;
+
+    const parts = big > 10 ? placeParts(big) : [5, big - 5].filter(Boolean);
+    if (parts.length === 1) return `Hitung ${big} kelompok berisi ${small}. Hasil kalinya ${product}.${sign}`;
+    const products = parts.map((part) => part * small);
+    return `Pecah ${big} menjadi ${parts.join(' + ')}. Kalikan tiap bagian dengan ${small}, lalu jumlahkan ${products.join(' + ')} = ${product}.${sign}`;
   }
 
-  if (op === 'add') {
-    const pa = splitPlaceValues(a);
-    const pb = splitPlaceValues(b);
-    return `Penjumlahan Kiri ke Kanan: Mulai dari nilai terbesar. Jumlahkan ratusan/puluhan (${(pa.hundreds || pa.tens) + (pb.hundreds || pb.tens)}), lalu tambahkan satuan (${pa.ones + pb.ones}) -> ${a + b}.`;
+  if (op === 'add' || op === 'sub') {
+    const change = op === 'add' ? b : -b;
+    if (change === 0) return `Bilangan tetap ${a} saat ditambah atau dikurangi 0.`;
+    const operator = change < 0 ? '−' : '+';
+    const steps = placeParts(change).map((part) => ` ${operator} ${part}`).join('');
+    const action = change < 0 ? 'kurangi' : 'tambahkan';
+    return `Mulai dari ${a}, lalu ${action} dari nilai tempat terbesar. ${a}${steps} = ${a + change}.`;
   }
 
-  if (op === 'sub') {
-    const pb = splitPlaceValues(b);
-    const parts = [pb.hundreds, pb.tens, pb.ones].filter((v) => v > 0);
-    return `Pengurangan Bertahap: Pecah pengurang ${b} menjadi ${parts.join(' - ')}. Kurangi dari kiri: ${a} - ${parts.join(' - ')} = ${a - b}.`;
+  if (op === 'div' && b !== 0) {
+    return `Cari bilangan yang jika dikali ${b} menghasilkan ${a}. Karena ${format(b)} × ${format(a / b)} = ${a}, hasil baginya ${a / b}.`;
   }
 
-  return `Pembagian Cepat: Balik menjadi perkalian (${b} × ${Math.round(a / b)} = ${a}).`;
+  return 'Coba hitung ulang menggunakan operasi kebalikannya.';
 }
 
 export function formatMinutes(ms) {

@@ -60,7 +60,6 @@ export default function DivisibilityMode({ user, onBack }) {
 
           if (isExam && user?._id) {
             saveSession({
-              userId: user._id,
               quizType: 'Aturan Pembagian',
               totalScore: finalScore,
               totalTime,

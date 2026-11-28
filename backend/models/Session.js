@@ -22,7 +22,12 @@ const sessionSchema = new mongoose.Schema({
   totalScore: { type: Number, required: true },
   totalTime: { type: Number, required: true }, // in milliseconds
   questionsDetail: [questionDetailSchema],
+  assessmentMode: { type: String, default: 'personal' },
+  schemaVersion: { type: Number, default: 1 },
+  verification: { type: String, default: 'legacy-unverified' },
   createdAt: { type: Date, default: Date.now }
 });
+
+sessionSchema.index({ userId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Session', sessionSchema);
