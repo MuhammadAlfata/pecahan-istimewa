@@ -34,9 +34,6 @@ function connectDB() {
   return connectionPromise;
 }
 
-// Connect eagerly on startup and ensure connection before handling API requests (Vercel serverless safe)
-connectDB().catch(() => {});
-
 app.use('/api', async (req, res, next) => {
   try {
     await connectDB();
@@ -52,7 +49,8 @@ app.use('/api', async (req, res, next) => {
 const apiRoutes = require('./routes/api');
 app.use('/api', apiRoutes);
 
-if (process.env.NODE_ENV !== 'production') {
+if (require.main === module && process.env.NODE_ENV !== 'production') {
+  connectDB().catch(() => {});
   app.listen(PORT, '127.0.0.1', () => {
     console.log(`Backend API running on http://127.0.0.1:${PORT}`);
   });
