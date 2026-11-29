@@ -114,10 +114,25 @@ function generateRoomCode() {
   return out;
 }
 
+router.get('/duel/history', async (req, res) => {
+  try {
+    const rooms = await DuelRoom.find({ status: 'finished' })
+      .sort({ createdAt: -1 })
+      .limit(15)
+      .select('code topic ops durationSec questionCount host guest winnerRole winnerName winReason createdAt')
+      .lean();
+    res.json({ success: true, history: rooms });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.post('/duel/create', async (req, res) => {
   try {
     const hostName = String(req.body.hostName || 'Pemain 1').trim().slice(0, 24) || 'Pemain 1';
     const topic = req.body.topic === 'fractions' ? 'fractions' : 'speedMath';
+    const ops = Array.isArray(req.body.ops) && req.body.ops.length ? req.body.ops : ['add', 'sub', 'mul', 'div'];
+    const durationSec = Math.max(0, Math.min(600, Number(req.body.durationSec) || 0));
     const questions = Array.isArray(req.body.questions) ? req.body.questions.slice(0, 25) : [];
     if (!questions.length) {
       return res.status(400).json({ error: 'Daftar soal duel tidak boleh kosong.' });
@@ -133,6 +148,8 @@ router.post('/duel/create', async (req, res) => {
     const room = await DuelRoom.create({
       code,
       topic,
+      ops,
+      durationSec,
       questionCount: questions.length,
       status: 'waiting',
       questions,
@@ -153,10 +170,10 @@ router.post('/duel/join', async (req, res) => {
     const guestName = String(req.body.guestName || 'Pemain 2').trim().slice(0, 24) || 'Pemain 2';
     const room = await DuelRoom.findOne({ code });
     if (!room) {
-      return res.status(404).json({ error: 'Kode room tidak ditemukan atau sudah kedaluwarsa.' });
+      return res.status(404).json({ error: 'Kode room tidak ditemukan.' });
     }
     if (room.status !== 'waiting') {
-      return res.status(409).json({ error: 'Room ini sudah dimulai atau selesai.' });
+      return res.status(409).json({ error: 'Room ini sudah dimulai, selesai, atau ditutup.' });
     }
 
     room.guest = {
@@ -166,10 +183,29 @@ router.post('/duel/join', async (req, res) => {
       answered: 0,
       totalTimeMs: 0,
       finished: false,
+      finishedAt: null,
     };
     room.status = 'playing';
+    room.startedAt = new Date();
     await room.save();
 
+    res.json({ success: true, room });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/duel/:code/close', async (req, res) => {
+  try {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const room = await DuelRoom.findOne({ code });
+    if (!room) {
+      return res.status(404).json({ error: 'Room duel tidak ditemukan.' });
+    }
+    if (room.status !== 'finished') {
+      room.status = 'closed';
+      await room.save();
+    }
     res.json({ success: true, room });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -179,10 +215,43 @@ router.post('/duel/join', async (req, res) => {
 router.get('/duel/:code', async (req, res) => {
   try {
     const code = String(req.params.code || '').trim().toUpperCase();
-    const room = await DuelRoom.findOne({ code }).lean();
+    const room = await DuelRoom.findOne({ code });
     if (!room) {
       return res.status(404).json({ error: 'Room duel tidak ditemukan.' });
     }
+
+    // Cek apakah batas waktu duel sudah habis
+    if (
+      room.status === 'playing' &&
+      room.durationSec > 0 &&
+      room.startedAt &&
+      Date.now() - new Date(room.startedAt).getTime() >= room.durationSec * 1000
+    ) {
+      room.status = 'finished';
+      if (room.host.score > room.guest.score) {
+        room.winnerRole = 'host';
+        room.winnerName = room.host.name;
+        room.winReason = 'Waktu habis (Skor unggul)';
+      } else if (room.guest.score > room.host.score) {
+        room.winnerRole = 'guest';
+        room.winnerName = room.guest.name;
+        room.winReason = 'Waktu habis (Skor unggul)';
+      } else if (room.host.totalTimeMs < room.guest.totalTimeMs) {
+        room.winnerRole = 'host';
+        room.winnerName = room.host.name;
+        room.winReason = 'Waktu habis (Lebih cepat)';
+      } else if (room.guest.totalTimeMs < room.host.totalTimeMs) {
+        room.winnerRole = 'guest';
+        room.winnerName = room.guest.name;
+        room.winReason = 'Waktu habis (Lebih cepat)';
+      } else {
+        room.winnerRole = 'draw';
+        room.winnerName = 'Seri';
+        room.winReason = 'Waktu habis (Skor & kecepatan seimbang)';
+      }
+      await room.save();
+    }
+
     res.json({ success: true, room });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -201,32 +270,40 @@ router.post('/duel/:code/answer', async (req, res) => {
     if (!room) {
       return res.status(404).json({ error: 'Room duel tidak ditemukan.' });
     }
+    if (room.status !== 'playing') {
+      return res.json({ success: true, room });
+    }
 
     const player = room[role];
     player.answered += 1;
     player.totalTimeMs += timeMs;
 
-    // Hitung tarikan tali berdasarkan ketepatan + kecepatan jawab
+    // Hitung poin & kekuatan tarikan berdasarkan ketepatan + kecepatan jawab
     let pull = 0;
     if (isCorrect) {
       player.correct += 1;
-      const speedBonus = timeMs < 2500 ? 5 : timeMs < 5000 ? 2 : 0;
+      const speedBonus = timeMs < 2000 ? 8 : timeMs < 3500 ? 5 : timeMs < 5500 ? 2 : 0;
       player.score += 10 + speedBonus;
-      pull = timeMs < 2500 ? 16 : timeMs < 5000 ? 12 : 9;
+      pull = timeMs < 2000 ? 18 : timeMs < 3500 ? 14 : timeMs < 5500 ? 11 : 8;
     } else {
       player.score = Math.max(0, player.score - 5);
-      pull = -6;
+      pull = -7;
     }
 
-    // Host menarik ke kiri (-), Guest menarik ke kanan (+)
+    // Host (Biru) menarik ke kiri (-), Guest (Merah) menarik ke kanan (+)
     const delta = role === 'host' ? -pull : pull;
     room.tugPosition = Math.max(-100, Math.min(100, (room.tugPosition || 0) + delta));
 
+    // Yang duluan menyelesaikan semua soal langsung menang (dengan bonus tarikan)
     if (finished || player.answered >= room.questionCount) {
       player.finished = true;
-    }
-    if (room.host.finished && room.guest.finished) {
+      player.finishedAt = new Date();
+      player.score += 20; // Bonus selesai duluan
+      room.tugPosition = role === 'host' ? -95 : 95;
       room.status = 'finished';
+      room.winnerRole = role;
+      room.winnerName = player.name;
+      room.winReason = 'Selesai menjawab semua soal lebih dulu!';
     }
 
     await room.save();

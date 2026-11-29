@@ -86,4 +86,6 @@ export const reviewRankedAttempt = (id, data) => send(`/admin/ranked/attempts/${
 export const createDuelRoom = (data) => send('/duel/create', data);
 export const joinDuelRoom = (data) => send('/duel/join', data);
 export const fetchDuelRoom = (code) => request(`/duel/${encodeURIComponent(code)}`);
+export const closeDuelRoom = (code) => send(`/duel/${encodeURIComponent(code)}/close`, {});
+export const fetchDuelHistory = () => request('/duel/history');
 export const submitDuelAnswer = (code, data) => send(`/duel/${encodeURIComponent(code)}/answer`, data);
