@@ -485,21 +485,42 @@ export default function QuizFractions({ user, embedded = false, examMode = false
           >
             Ketik jawabanmu
           </label>
-          <input
-            ref={inputRef}
-            id="fraction-answer-input"
-            type="text"
-            inputMode="decimal"
-            enterKeyHint="send"
-            autoFocus
-            value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
-            placeholder={question.placeholder}
-            autoComplete="off"
-            className="qz-input w-full min-h-[56px] px-4 py-3 text-center font-math text-2xl sm:text-3xl font-bold placeholder:text-base placeholder:font-normal"
-          />
+          <div className="flex items-stretch gap-2">
+            <input
+              ref={inputRef}
+              id="fraction-answer-input"
+              type="text"
+              inputMode="decimal"
+              enterKeyHint="send"
+              autoFocus
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              placeholder={question.placeholder}
+              autoComplete="off"
+              className="qz-input flex-1 min-w-0 min-h-[56px] px-4 py-3 text-center font-math text-2xl sm:text-3xl font-bold placeholder:text-base placeholder:font-normal"
+            />
+            {(question.mode === 'decimalToFraction' || question.mode === 'percentToFraction') && (
+              <button
+                type="button"
+                aria-label="Masukkan tanda per (/)"
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  if (!answer.includes('/')) {
+                    setAnswer((prev) => `${prev}/`);
+                  }
+                  inputRef.current?.focus({ preventScroll: true });
+                }}
+                className="qz-btn-utility min-w-[56px] min-h-[56px] px-4 font-math text-2xl font-bold text-[var(--color-iris-bolt)] shrink-0"
+              >
+                /
+              </button>
+            )}
+          </div>
           <p className="text-xs text-[var(--color-slate-veil)]">
-            Titik atau koma keduanya diterima untuk desimal.
+            {question.mode === 'decimalToFraction' || question.mode === 'percentToFraction'
+              ? 'Ketuk tombol / di samping kotak jawaban untuk menulis pecahan.'
+              : 'Titik atau koma keduanya diterima untuk desimal.'}
           </p>
         </div>
 
