@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import AuthForm from './components/AuthForm';
 import DivisibilityMode from './components/DivisibilityMode';
+import DuelMode from './components/DuelMode';
 import FractionsTopic from './components/FractionsTopic';
 import LeaderboardView from './components/LeaderboardView';
 import Modal from './components/Modal';
@@ -158,6 +159,10 @@ function StudioRoutes() {
           <TeacherView key={user?._id ?? 'visitor'} user={user} onLogin={openLogin} />
         </Suspense>
       );
+    }
+
+    if (activeTopic === 'duel') {
+      return <DuelMode user={user} onBack={() => handleSelectTopic(null)} />;
     }
 
     if (activeTopic) {

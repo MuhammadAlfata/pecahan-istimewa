@@ -1443,6 +1443,134 @@ export function getQuestionStrategyExplanation(q) {
   return 'Coba hitung ulang menggunakan operasi kebalikannya.';
 }
 
+export function generateTargetedQuestions(targetSpec, count = 10) {
+  const questions = [];
+  const type = targetSpec?.type || 'op';
+
+  for (let i = 0; i < count; i++) {
+    if (type === 'fraction') {
+      const targetFrac = FRACTIONS.find((f) => f.fraction === targetSpec.fraction) || FRACTIONS[0];
+      const sameDenom = FRACTIONS.filter((f) => f.den === targetFrac.den);
+      // 65% fokus ke pecahan utama, 35% variasi penyebut yang sama
+      const chosen =
+        Math.random() < 0.65 || sameDenom.length <= 1
+          ? targetFrac
+          : sameDenom[Math.floor(Math.random() * sameDenom.length)];
+      const modes = ['fractionToDecimal', 'fractionToPercent', 'decimalToFraction', 'percentToFraction'];
+      const mode = modes[i % modes.length];
+      let prompt = '';
+      let display = '';
+      let correctDisplay = '';
+      if (mode === 'fractionToDecimal') {
+        prompt = 'Ubah pecahan ke desimal';
+        display = chosen.fraction;
+        correctDisplay = chosen.decimalDisplay;
+      } else if (mode === 'fractionToPercent') {
+        prompt = 'Ubah pecahan ke persen';
+        display = chosen.fraction;
+        correctDisplay = chosen.percentDisplay;
+      } else if (mode === 'decimalToFraction') {
+        prompt = 'Ubah desimal ke pecahan';
+        display = chosen.decimalDisplay;
+        correctDisplay = chosen.fraction;
+      } else {
+        prompt = 'Ubah persen ke pecahan';
+        display = chosen.percentDisplay;
+        correctDisplay = chosen.fraction;
+      }
+      questions.push({
+        id: `td-${i}-${Date.now()}`,
+        kind: 'fraction',
+        mode,
+        item: chosen,
+        prompt,
+        display,
+        text: `${prompt} ${display}`,
+        correctDisplay,
+        op: 'fractions',
+      });
+      continue;
+    }
+
+    if (type === 'mul-pair' && targetSpec.a && targetSpec.b) {
+      const swap = i % 2 === 1;
+      const a = swap ? targetSpec.b : targetSpec.a;
+      const b = swap ? targetSpec.a : targetSpec.b;
+      questions.push({
+        id: `td-${i}-${Date.now()}`,
+        kind: 'math',
+        text: `${a} × ${b} =`,
+        answer: a * b,
+        op: 'mul',
+        numA: a,
+        numB: b,
+        placeValueLevel: Math.max(a, b) >= 10 ? 'puluhan' : 'satuan',
+        hasCarryOrBorrow: Math.max(a, b) > 10,
+      });
+      continue;
+    }
+
+    if (type === 'divisor' && targetSpec.divisor) {
+      const d = Math.max(2, Number(targetSpec.divisor));
+      const ans = randomInt(2, 15);
+      const a = d * ans;
+      questions.push({
+        id: `td-${i}-${Date.now()}`,
+        kind: 'math',
+        text: `${a} ÷ ${d} =`,
+        answer: ans,
+        op: 'div',
+        numA: a,
+        numB: d,
+        placeValueLevel: a >= 100 ? 'ratusan' : 'puluhan',
+        hasCarryOrBorrow: false,
+      });
+      continue;
+    }
+
+    // Pola Penjumlahan / Pengurangan berdasarkan nilai tempat & carry/borrow
+    const op = targetSpec?.op === 'sub' ? 'sub' : targetSpec?.op === 'mul' ? 'mul' : 'add';
+    const wantCarry = Boolean(targetSpec?.carry);
+    const level = targetSpec?.level || 'puluhan';
+    let a = 24;
+    let b = 15;
+
+    for (let tries = 0; tries < 25; tries++) {
+      if (level === 'ratusan') {
+        a = randomInt(120, 890);
+        b = op === 'sub' ? randomInt(110, Math.max(115, a - 10)) : randomInt(110, 850);
+      } else if (level === 'satuan') {
+        a = randomInt(2, 9);
+        b = op === 'sub' ? randomInt(1, a) : randomInt(2, 9);
+      } else {
+        a = randomInt(21, 96);
+        b = op === 'sub' ? randomInt(11, Math.max(12, a - 2)) : randomInt(12, 89);
+      }
+      const hasCarry =
+        op === 'add'
+          ? (a % 10) + (b % 10) >= 10 || Math.floor((a % 100) / 10) + Math.floor((b % 100) / 10) >= 10
+          : (a % 10) < (b % 10);
+      if (hasCarry === wantCarry) break;
+    }
+
+    const answer = op === 'sub' ? a - b : op === 'mul' ? a * b : a + b;
+    const sym = op === 'sub' ? '-' : op === 'mul' ? '×' : '+';
+    questions.push({
+      id: `td-${i}-${Date.now()}`,
+      kind: 'math',
+      text: `${a} ${sym} ${b} =`,
+      answer,
+      op,
+      numA: a,
+      numB: b,
+      placeValueLevel: level,
+      hasCarryOrBorrow: wantCarry,
+    });
+  }
+
+  return questions;
+}
+
 export function formatMinutes(ms) {
   if (!Number.isFinite(ms) || ms <= 0) return '-';
   const minutes = ms / 60000;

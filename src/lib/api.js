@@ -81,3 +81,9 @@ export const createRankedChallenge = (data) => send('/admin/ranked/challenges', 
 export const changeRankedChallenge = (id, data) => send(`/admin/ranked/challenges/${encodeURIComponent(id)}`, data, 'PATCH');
 export const voidRankedChallenge = (id, reason) => send(`/admin/ranked/challenges/${encodeURIComponent(id)}/void`, { reason });
 export const reviewRankedAttempt = (id, data) => send(`/admin/ranked/attempts/${encodeURIComponent(id)}/decision`, data);
+
+// Online Duel Room API
+export const createDuelRoom = (data) => send('/duel/create', data);
+export const joinDuelRoom = (data) => send('/duel/join', data);
+export const fetchDuelRoom = (code) => request(`/duel/${encodeURIComponent(code)}`);
+export const submitDuelAnswer = (code, data) => send(`/duel/${encodeURIComponent(code)}/answer`, data);

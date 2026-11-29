@@ -3,6 +3,7 @@ const { promisify } = require('node:util');
 const express = require('express');
 const User = require('../models/User');
 const Session = require('../models/Session');
+const DuelRoom = require('../models/DuelRoom');
 const { issueSession, loadSession, logout, requireUser, requireRole, rateLimit } = require('../auth');
 const ranked = require('../ranked/routes');
 
@@ -101,6 +102,138 @@ router.use((error, req, res, next) => {
   if (['ValidationError', 'CastError'].includes(error.name)) return res.status(400).json({ error: 'Data tidak valid.' });
   console.error('API failed', error.name);
   res.status(500).json({ error: 'Terjadi gangguan server.' });
+});
+
+// Online Duel Room (Share Code + Tug-of-War)
+function generateRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 6; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+router.post('/duel/create', async (req, res) => {
+  try {
+    const hostName = String(req.body.hostName || 'Pemain 1').trim().slice(0, 24) || 'Pemain 1';
+    const topic = req.body.topic === 'fractions' ? 'fractions' : 'speedMath';
+    const questions = Array.isArray(req.body.questions) ? req.body.questions.slice(0, 25) : [];
+    if (!questions.length) {
+      return res.status(400).json({ error: 'Daftar soal duel tidak boleh kosong.' });
+    }
+
+    let code = generateRoomCode();
+    for (let i = 0; i < 5; i++) {
+      const exists = await DuelRoom.findOne({ code }).lean();
+      if (!exists) break;
+      code = generateRoomCode();
+    }
+
+    const room = await DuelRoom.create({
+      code,
+      topic,
+      questionCount: questions.length,
+      status: 'waiting',
+      questions,
+      host: { name: hostName },
+      guest: { name: '' },
+      tugPosition: 0,
+    });
+
+    res.status(201).json({ success: true, room });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/duel/join', async (req, res) => {
+  try {
+    const code = String(req.body.code || '').trim().toUpperCase();
+    const guestName = String(req.body.guestName || 'Pemain 2').trim().slice(0, 24) || 'Pemain 2';
+    const room = await DuelRoom.findOne({ code });
+    if (!room) {
+      return res.status(404).json({ error: 'Kode room tidak ditemukan atau sudah kedaluwarsa.' });
+    }
+    if (room.status !== 'waiting') {
+      return res.status(409).json({ error: 'Room ini sudah dimulai atau selesai.' });
+    }
+
+    room.guest = {
+      name: guestName,
+      score: 0,
+      correct: 0,
+      answered: 0,
+      totalTimeMs: 0,
+      finished: false,
+    };
+    room.status = 'playing';
+    await room.save();
+
+    res.json({ success: true, room });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/duel/:code', async (req, res) => {
+  try {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const room = await DuelRoom.findOne({ code }).lean();
+    if (!room) {
+      return res.status(404).json({ error: 'Room duel tidak ditemukan.' });
+    }
+    res.json({ success: true, room });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/duel/:code/answer', async (req, res) => {
+  try {
+    const code = String(req.params.code || '').trim().toUpperCase();
+    const role = req.body.role === 'guest' ? 'guest' : 'host';
+    const isCorrect = Boolean(req.body.isCorrect);
+    const timeMs = Math.max(200, Math.min(60000, Number(req.body.timeMs) || 3000));
+    const finished = Boolean(req.body.finished);
+
+    const room = await DuelRoom.findOne({ code });
+    if (!room) {
+      return res.status(404).json({ error: 'Room duel tidak ditemukan.' });
+    }
+
+    const player = room[role];
+    player.answered += 1;
+    player.totalTimeMs += timeMs;
+
+    // Hitung tarikan tali berdasarkan ketepatan + kecepatan jawab
+    let pull = 0;
+    if (isCorrect) {
+      player.correct += 1;
+      const speedBonus = timeMs < 2500 ? 5 : timeMs < 5000 ? 2 : 0;
+      player.score += 10 + speedBonus;
+      pull = timeMs < 2500 ? 16 : timeMs < 5000 ? 12 : 9;
+    } else {
+      player.score = Math.max(0, player.score - 5);
+      pull = -6;
+    }
+
+    // Host menarik ke kiri (-), Guest menarik ke kanan (+)
+    const delta = role === 'host' ? -pull : pull;
+    room.tugPosition = Math.max(-100, Math.min(100, (room.tugPosition || 0) + delta));
+
+    if (finished || player.answered >= room.questionCount) {
+      player.finished = true;
+    }
+    if (room.host.finished && room.guest.finished) {
+      room.status = 'finished';
+    }
+
+    await room.save();
+    res.json({ success: true, room });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 module.exports = router;

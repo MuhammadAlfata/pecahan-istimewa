@@ -3,8 +3,15 @@ import gsap from 'gsap';
 import { formatMinutes } from '../data/mathData';
 import { fetchUserAnalytics } from '../lib/api';
 import { AnimatedNumber, SegmentedControl, useSmoothScroll } from '../lib/motion';
+import { computeStreakStats } from '../lib/streak';
 import { formatStudyDuration, getAppStudyDurationMs } from '../lib/studyTime';
 import { IconAlert, IconCheck, IconClock, IconNext } from './Icons';
+import {
+  OperationHeatmapPanel,
+  OperationTrendChart,
+  OperationWeaknessPanel,
+} from './OperationAnalytics';
+import TargetedDrillModal from './TargetedDrillModal';
 
 const TIME_FILTERS = [
   { id: 'all', label: 'Semua' },
@@ -270,6 +277,12 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
   const [timeFilter, setTimeFilter] = useState('all');
   const [opFilter, setOpFilter] = useState('all');
   const [selectedCellInfo, setSelectedCellInfo] = useState(null);
+  const [activeDrillTarget, setActiveDrillTarget] = useState(null);
+
+  const streak = useMemo(
+    () => computeStreakStats(sessions, user?._id),
+    [sessions, user?._id]
+  );
 
   const loadAnalytics = useCallback(async () => {
     if (!user?._id) return;
@@ -307,13 +320,12 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
     });
   }, [sessions, timeFilter]);
 
-  // Kumpulan seluruh butir soal telemetri dengan filter operasi
-  const allQuestions = useMemo(() => {
+  // Seluruh butir soal tanpa filter operasi (untuk ringkasan heatmap semua operasi)
+  const unfilteredQuestions = useMemo(() => {
     const list = [];
     filteredSessions.forEach((s) => {
       if (Array.isArray(s.questionsDetail)) {
         s.questionsDetail.forEach((q) => {
-          // Deteksi operasi
           let qOp = q.op;
           if (!qOp) {
             if (s.quizType === 'Tes Kilat' || s.quizType?.toLowerCase().includes('pecahan')) {
@@ -330,15 +342,18 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
               qOp = 'div';
             }
           }
-
-          if (opFilter === 'all' || qOp === opFilter) {
-            list.push({ ...q, op: qOp, quizType: s.quizType, sessionDate: s.createdAt });
-          }
+          list.push({ ...q, op: qOp, quizType: s.quizType, sessionDate: s.createdAt });
         });
       }
     });
     return list;
-  }, [filteredSessions, opFilter]);
+  }, [filteredSessions]);
+
+  // Kumpulan seluruh butir soal telemetri dengan filter operasi
+  const allQuestions = useMemo(() => {
+    if (opFilter === 'all') return unfilteredQuestions;
+    return unfilteredQuestions.filter((q) => q.op === opFilter);
+  }, [unfilteredQuestions, opFilter]);
 
   // 1. Diagnostik Nilai Tempat & Kondisi Menyimpan/Meminjam (Carry/Borrow)
   const placeValueAnalysis = useMemo(() => {
@@ -759,49 +774,65 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
         </div>
       </section>
 
-      {/* 3. Heatmap Fakta Dasar & Kurva Kelelahan Sesi */}
+      {/* 3. Heatmap Khusus Tiap Operasi */}
+      <OperationHeatmapPanel
+        opFilter={opFilter}
+        allQuestions={allQuestions}
+        unfilteredQuestions={unfilteredQuestions}
+        onSelectOpFilter={setOpFilter}
+      />
+
+      {/* 4. Tren Akurasi & Titik Lemah Per Operasi */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Heatmap Perkalian 2-9 */}
-        <section className="qz-card p-5 sm:p-6 space-y-3">
-          <h2 className="text-base font-semibold text-[var(--color-ink-charcoal)]">
-            Heatmap Fakta Angka Dasar (2–9)
-          </h2>
-          <MultiplicationHeatmap
-            questions={allQuestions}
-            onSelectCell={(data) => setSelectedCellInfo(data)}
-          />
-
-          {selectedCellInfo && (
-            <div className="p-3.5 rounded-[8px] bg-[var(--color-lilac-wash)] border border-[var(--color-iris-bolt)] text-xs space-y-1.5 font-math">
-              <div className="flex items-center justify-between font-sans">
-                <span className="font-bold text-[var(--color-ink-charcoal)]">
-                  Detail Soal: {selectedCellInfo.r} × {selectedCellInfo.c}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCellInfo(null)}
-                  className="text-[var(--color-slate-veil)] hover:text-black font-sans"
-                >
-                  Tutup
-                </button>
-              </div>
-              <p className="font-sans text-[var(--color-deep-indigo)]">
-                Total dikerjakan: {selectedCellInfo.cell.total} kali · Benar:{' '}
-                {selectedCellInfo.cell.correct} · Rata-rata waktu:{' '}
-                {(selectedCellInfo.cell.totalTime / selectedCellInfo.cell.total / 1000).toFixed(1)}s
-              </p>
-            </div>
-          )}
-        </section>
-
-        {/* Kurva Kelelahan Sesi */}
-        <section className="qz-card p-5 sm:p-6 space-y-3">
-          <h2 className="text-base font-semibold text-[var(--color-ink-charcoal)]">
-            Kurva Kelelahan &amp; Ketahanan Mental Sesi
-          </h2>
-          <SessionFatigueCurve sessionQuestions={allQuestions} />
-        </section>
+        <OperationTrendChart filteredSessions={filteredSessions} opFilter={opFilter} />
+        <OperationWeaknessPanel
+          allQuestions={allQuestions}
+          opFilter={opFilter}
+          onStartTargetedDrill={setActiveDrillTarget}
+        />
       </div>
+
+      {/* Ringkasan Streak 7 Hari */}
+      <section className="qz-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <h2 className="text-sm font-semibold text-[var(--color-ink-charcoal)]">
+            Konsistensi 7 Hari Terakhir
+          </h2>
+          <p className="text-xs text-[var(--color-slate-veil)]">
+            Streak saat ini: <strong className="text-[var(--color-iris-bolt)]">{streak.currentStreak} hari</strong> · Rekor terpanjang:{' '}
+            <strong className="text-[var(--color-ink-charcoal)]">{streak.longestStreak} hari</strong>
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {streak.last7Days.map((day) => (
+            <div
+              key={day.key}
+              className={`w-8 h-8 rounded-[6px] border flex items-center justify-center text-[10px] font-semibold ${
+                day.active
+                  ? 'bg-[var(--color-iris-bolt)] border-[var(--color-iris-bolt)] text-white'
+                  : 'bg-[var(--color-chalk-canvas)] border-[var(--color-mist-border)] text-[var(--color-slate-veil)]'
+              }`}
+            >
+              {day.active ? <IconCheck className="w-3.5 h-3.5" /> : day.label}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <TargetedDrillModal
+        targetSpec={activeDrillTarget}
+        user={user}
+        onClose={() => setActiveDrillTarget(null)}
+        onCompleted={loadAnalytics}
+      />
+
+      {/* 5. Kurva Kelelahan Sesi */}
+      <section className="qz-card p-5 space-y-3">
+        <h2 className="text-base font-semibold text-[var(--color-ink-charcoal)]">
+          Kurva Kelelahan &amp; Ketahanan Mental Sesi
+        </h2>
+        <SessionFatigueCurve sessionQuestions={allQuestions} />
+      </section>
 
       {/* 4. Jejak Soal Bermasalah (Mistake Log) */}
       <section className="qz-card p-5 sm:p-6 space-y-4">

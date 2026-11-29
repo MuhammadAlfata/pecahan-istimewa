@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { motion } from 'motion/react';
-import { fetchLeaderboard } from '../lib/api';
+import { fetchLeaderboard, fetchUserAnalytics } from '../lib/api';
 import { useSmoothScroll } from '../lib/motion';
-import { IconNext } from './Icons';
+import { computeStreakStats } from '../lib/streak';
+import { IconCheck, IconNext } from './Icons';
 
 const TOPIC_CARDS = [
   {
@@ -39,6 +40,17 @@ const TOPIC_CARDS = [
     frontMain: '861 ÷ 3',
     frontSub: '8 + 6 + 1 = 15 (habis dibagi 3)',
   },
+  {
+    id: 'duel',
+    title: 'Mode Duel Online',
+    subtitle: 'Bagikan kode room ke teman dan tanding tarik tambang secara langsung.',
+    cta: 'Mulai Duel Online',
+    pastel: 'var(--pastel-magenta)',
+    modes: 'Kode Room · Tarik Tambang',
+    frontLabel: 'Tantang Online',
+    frontMain: 'P1 ⇄ P2',
+    frontSub: 'Jawab cepat untuk tarik tali',
+  },
 ];
 
 export default function PracticeMenu({
@@ -51,6 +63,7 @@ export default function PracticeMenu({
 }) {
   const { prefersReducedMotion } = useSmoothScroll();
   const [topLeaders, setTopLeaders] = useState([]);
+  const [userSessions, setUserSessions] = useState([]);
   const containerRef = useRef(null);
 
   useEffect(() => {
@@ -77,6 +90,21 @@ export default function PracticeMenu({
       .then((res) => setTopLeaders((res.leaderboard || []).slice(0, 3)))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!user?._id) {
+      setUserSessions([]);
+      return;
+    }
+    fetchUserAnalytics(user._id)
+      .then((data) => setUserSessions(data.sessions || []))
+      .catch(() => {});
+  }, [user?._id]);
+
+  const streak = useMemo(
+    () => computeStreakStats(userSessions, user?._id),
+    [userSessions, user?._id]
+  );
 
   return (
     <div ref={containerRef} className="space-y-8">
@@ -139,9 +167,57 @@ export default function PracticeMenu({
         </section>
       )}
 
-      {/* 3 Clean Topic Flashcards */}
+      {/* Strip Streak Harian & Target Harian */}
+      <section
+        aria-label="Streak dan target harian"
+        className="qz-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
+        <div className="flex items-center gap-3.5">
+          <div className="px-3.5 py-2 rounded-[8px] bg-[var(--color-lilac-wash)] border border-[var(--color-iris-bolt)]/30 text-center shrink-0">
+            <span className="font-math text-xl font-bold text-[var(--color-iris-bolt)] block leading-none">
+              {streak.currentStreak}
+            </span>
+            <span className="text-[10px] font-semibold text-[var(--color-deep-indigo)]">
+              Hari Streak
+            </span>
+          </div>
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-[var(--color-ink-charcoal)]">
+              {streak.todayDone
+                ? 'Target latihan hari ini tercapai!'
+                : `Target harian: ${streak.todayQuestions}/${streak.dailyQuestionTarget} soal atau ${streak.todayStudyMin}/${streak.dailyMinTarget} menit`}
+            </p>
+            <div className="w-48 sm:w-64 h-1.5 rounded-[200px] bg-[var(--color-mist-border)] overflow-hidden">
+              <div
+                className="h-full bg-[var(--color-iris-bolt)] transition-all duration-300"
+                style={{ width: `${streak.todayProgressPct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {streak.last7Days.map((day) => (
+            <div
+              key={day.key}
+              title={`${day.label}: ${day.active ? 'Aktif' : 'Belum latihan'}`}
+              className={`w-8 h-8 rounded-[6px] border flex flex-col items-center justify-center text-[10px] font-semibold ${
+                day.active
+                  ? 'bg-[var(--color-iris-bolt)] border-[var(--color-iris-bolt)] text-white'
+                  : day.isToday
+                    ? 'bg-[var(--color-lilac-wash)] border-[var(--color-iris-bolt)] text-[var(--color-iris-bolt)]'
+                    : 'bg-[var(--color-chalk-canvas)] border-[var(--color-mist-border)] text-[var(--color-slate-veil)]'
+              }`}
+            >
+              {day.active ? <IconCheck className="w-3.5 h-3.5" /> : day.label}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 4 Clean Topic Flashcards */}
       <section aria-label="Daftar topik utama">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {TOPIC_CARDS.map((card) => (
             <motion.button
               key={card.id}
