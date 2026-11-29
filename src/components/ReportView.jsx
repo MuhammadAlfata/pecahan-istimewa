@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { formatMinutes } from '../data/mathData';
 import { fetchUserAnalytics } from '../lib/api';
 import { AnimatedNumber, SegmentedControl, useSmoothScroll } from '../lib/motion';
+import { formatStudyDuration, getAppStudyDurationMs } from '../lib/studyTime';
 import { IconAlert, IconCheck, IconClock, IconNext } from './Icons';
 
 const TIME_FILTERS = [
@@ -458,8 +459,20 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
 
   // Statistik Utama
   const stats = useMemo(() => {
+    const appStudyMs = getAppStudyDurationMs(user?._id, timeFilter);
+    const examDurationMs = filteredSessions.reduce((acc, s) => acc + (Number(s.totalTime) || 0), 0);
+    // Gunakan nilai terbesar antara total waktu aktif app atau total durasi ujian tersimpan
+    const totalLearningMs = Math.max(appStudyMs, examDurationMs);
+
     if (!filteredSessions.length) {
-      return { totalSessions: 0, avgScore: 0, accuracy: 0, avgSpeedSec: '0.0' };
+      return {
+        totalSessions: 0,
+        avgScore: 0,
+        accuracy: 0,
+        avgSpeedSec: '0.0',
+        totalLearningLabel: formatStudyDuration(totalLearningMs),
+        examDurationLabel: formatStudyDuration(examDurationMs),
+      };
     }
     const totalSessions = filteredSessions.length;
     const avgScore = Math.round(
@@ -471,8 +484,15 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
     const totalMs = allQuestions.reduce((acc, q) => acc + (Number(q.timeTakenMs) || 0), 0);
     const avgSpeedSec = totalQuestions ? (totalMs / totalQuestions / 1000).toFixed(1) : '0.0';
 
-    return { totalSessions, avgScore, accuracy, avgSpeedSec };
-  }, [filteredSessions, allQuestions]);
+    return {
+      totalSessions,
+      avgScore,
+      accuracy,
+      avgSpeedSec,
+      totalLearningLabel: formatStudyDuration(totalLearningMs),
+      examDurationLabel: formatStudyDuration(examDurationMs),
+    };
+  }, [filteredSessions, allQuestions, user?._id, timeFilter]);
 
   if (!user) {
     return (
@@ -603,7 +623,7 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
       </section>
 
       {/* Metrik Agregat Ringkas (Dipadatkan) */}
-      <section aria-label="Statistik utama" className="qz-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[var(--color-mist-border)] overflow-hidden">
+      <section aria-label="Statistik utama" className="qz-card grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 divide-x divide-[var(--color-mist-border)] overflow-hidden">
         <div className="p-3 sm:p-3.5">
           <p className="text-[11px] text-[var(--color-slate-veil)]">Total sesi ujian</p>
           <AnimatedNumber
@@ -630,6 +650,15 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
           <p className="text-[11px] text-[var(--color-slate-veil)]">Waktu respon rata-rata</p>
           <p className="font-math text-2xl font-bold text-[var(--color-ink-charcoal)] mt-0.5">
             {stats.avgSpeedSec}s
+          </p>
+        </div>
+        <div className="p-3 sm:p-3.5 col-span-2 lg:col-span-1">
+          <p className="text-[11px] text-[var(--color-slate-veil)]">Durasi belajar di app</p>
+          <p className="font-math text-2xl font-bold text-[var(--color-ink-charcoal)] mt-0.5">
+            {stats.totalLearningLabel}
+          </p>
+          <p className="text-[10px] text-[var(--color-slate-veil)] mt-0.5">
+            Ujian: {stats.examDurationLabel}
           </p>
         </div>
       </section>

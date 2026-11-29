@@ -11,6 +11,7 @@ import Shell from './components/Shell';
 import SpeedMath from './components/SpeedMath';
 import { fetchAuthUser, loginUser, logoutUser, registerUser } from './lib/api';
 import { SmoothScrollProvider, useSmoothScroll } from './lib/motion';
+import { addActiveStudyMs } from './lib/studyTime';
 
 const TeacherView = lazy(() => import('./components/TeacherView'));
 
@@ -46,6 +47,37 @@ function StudioRoutes() {
   }, []);
 
   const [authModal, setAuthModal] = useState({ open: false, mode: 'login' });
+
+  // Catat durasi aktif belajar di aplikasi (hanya saat tab aktif/terlihat)
+  useEffect(() => {
+    const userId = user?._id || 'guest';
+    let lastTick = Date.now();
+
+    const flush = () => {
+      const now = Date.now();
+      const delta = now - lastTick;
+      lastTick = now;
+      if (document.visibilityState === 'visible' && delta > 0 && delta <= 60000) {
+        addActiveStudyMs(userId, delta);
+      }
+    };
+
+    const interval = setInterval(flush, 10000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+      else lastTick = Date.now();
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('beforeunload', flush);
+
+    return () => {
+      flush();
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('beforeunload', flush);
+    };
+  }, [user?._id]);
 
   useEffect(() => {
     const onPopState = () => {

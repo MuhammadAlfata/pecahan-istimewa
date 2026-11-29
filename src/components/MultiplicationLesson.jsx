@@ -1432,15 +1432,22 @@ export default function MultiplicationLesson({ onPracticeOp }) {
               <input
                 ref={drillInputRef}
                 id="oral-mul-drill-input"
-                type="number"
+                type="text"
                 inputMode="numeric"
+                pattern="[0-9]*"
+                enterKeyHint="send"
                 value={drillAnswer}
                 onChange={(e) => setDrillAnswer(e.target.value)}
                 placeholder="Ketik hasil perkalian kepalamu..."
                 className="qz-input w-full min-h-[46px] px-4 py-2 font-math text-lg font-bold placeholder:font-sans placeholder:text-sm placeholder:font-normal"
               />
             </div>
-            <button type="submit" className="qz-btn-pill min-h-[46px] px-6 text-sm shrink-0">
+            <button
+              type="submit"
+              onPointerDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
+              className="qz-btn-pill min-h-[46px] px-6 text-sm shrink-0"
+            >
               {drillFeedback ? 'Soal Lisan Berikutnya' : 'Cek Jawaban'}
             </button>
           </form>

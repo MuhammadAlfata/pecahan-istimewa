@@ -234,6 +234,8 @@ export default function QuizFractions({ user, embedded = false, examMode = false
         message: `Belum tepat (-5). Jawaban yang benar: ${question.correctDisplay}`,
       });
     }
+
+    inputRef.current?.focus({ preventScroll: true });
   };
 
   const applyTimer = (minutes) => {
@@ -487,7 +489,9 @@ export default function QuizFractions({ user, embedded = false, examMode = false
             ref={inputRef}
             id="fraction-answer-input"
             type="text"
-            inputMode={question.inputMode}
+            inputMode="decimal"
+            enterKeyHint="send"
+            autoFocus
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
             placeholder={question.placeholder}
@@ -536,6 +540,8 @@ export default function QuizFractions({ user, embedded = false, examMode = false
 
         <motion.button
           type="submit"
+          onPointerDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => e.preventDefault()}
           whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
           className="qz-btn-pill w-full min-h-[48px] px-6 py-3 text-base"
         >

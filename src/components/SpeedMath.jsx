@@ -609,7 +609,10 @@ export default function SpeedMath({ user, onBack }) {
                 ref={inputRef}
                 id="sm-answer-input"
                 type="text"
-                inputMode={allowNegative ? 'text' : 'numeric'}
+                inputMode={allowNegative ? 'decimal' : 'numeric'}
+                pattern={allowNegative ? undefined : '[0-9]*'}
+                enterKeyHint="send"
+                autoFocus
                 value={answer}
                 onChange={(e) => setAnswer(e.target.value)}
                 placeholder="Ketik angka hasil..."
@@ -655,6 +658,8 @@ export default function SpeedMath({ user, onBack }) {
 
             <motion.button
               type="submit"
+              onPointerDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
               whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
               className="qz-btn-pill w-full min-h-[48px] px-6 py-3 text-base"
             >

@@ -1125,8 +1125,10 @@ export default function AdditionLesson({ onPracticeOp }) {
                 <input
                   ref={drillInputRef}
                   id="oral-drill-input"
-                  type="number"
+                  type="text"
                   inputMode="numeric"
+                  pattern="[0-9]*"
+                  enterKeyHint="send"
                   value={drillAnswer}
                   onChange={(e) => setDrillAnswer(e.target.value)}
                   placeholder="Ketik hasil hitungan luar kepalamu..."
@@ -1135,6 +1137,8 @@ export default function AdditionLesson({ onPracticeOp }) {
               </div>
               <button
                 type="submit"
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
                 className="qz-btn-pill min-h-[46px] px-6 text-sm shrink-0"
               >
                 {drillFeedback ? 'Soal Lisan Berikutnya' : 'Cek Jawaban'}

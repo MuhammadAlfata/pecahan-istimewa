@@ -33,12 +33,12 @@ export default function Shell({ activeTab, onSelectTab, user, onLogout, onOpenLo
             onClick={() => onSelectTab('latihan')}
             className="min-h-[44px] inline-flex items-center gap-2.5 text-left"
           >
-            <span
-              className="w-8 h-8 rounded-[8px] bg-[var(--color-iris-bolt)] text-white font-bold text-base flex items-center justify-center leading-none"
+            <img
+              src="/favicon.ico"
+              alt=""
               aria-hidden="true"
-            >
-              M
-            </span>
+              className="w-8 h-8 rounded-[8px] object-contain shrink-0"
+            />
             <span className="text-lg sm:text-xl font-bold tracking-tight text-[var(--color-iris-bolt)]">
               Math Master
             </span>
