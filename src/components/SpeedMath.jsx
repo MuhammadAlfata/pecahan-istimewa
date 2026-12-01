@@ -658,12 +658,7 @@ export default function SpeedMath({ user, onBack }) {
           </AnimatePresence>
 
           <form ref={cardRef} onSubmit={handleSubmit} className="qz-card p-6 sm:p-8 space-y-6">
-            <div className="py-8 px-4 text-center rounded-[8px] bg-[var(--color-lilac-wash)] space-y-2">
-              {question.adaptiveReason && (
-                <span className="inline-block px-2.5 py-0.5 rounded-[200px] bg-[var(--color-paper-white)] border border-[var(--color-mist-border)] text-[11px] font-semibold text-[var(--color-iris-bolt)]">
-                  Adaptif: {question.adaptiveReason}
-                </span>
-              )}
+            <div className="py-8 px-4 text-center rounded-[8px] bg-[var(--color-lilac-wash)]">
               <AnimatePresence mode="wait">
                 <motion.p
                   key={question.id}

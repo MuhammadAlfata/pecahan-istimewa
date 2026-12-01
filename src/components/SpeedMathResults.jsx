@@ -46,6 +46,109 @@ function getFactFocus(items, slowIndices) {
     .sort((a, b) => b.wrong - a.wrong || b.totalMs / b.count - a.totalMs / a.count);
 }
 
+function SessionMultiplicationHeatmap({ items, selectedIndex, onSelectIndex }) {
+  const mulItems = items.filter(
+    (it) =>
+      it.op === 'mul' &&
+      Number(it.numA) >= 1 &&
+      Number(it.numA) <= 12 &&
+      Number(it.numB) >= 1 &&
+      Number(it.numB) <= 12
+  );
+  if (mulItems.length === 0) return null;
+
+  const maxNum = mulItems.some((it) => Math.max(it.numA, it.numB) > 10) ? 12 : 10;
+  const nums = Array.from({ length: maxNum }, (_, i) => i + 1);
+
+  const cellMap = new Map();
+  for (const it of mulItems) {
+    const lo = Math.min(it.numA, it.numB);
+    const hi = Math.max(it.numA, it.numB);
+    const key = `${lo}x${hi}`;
+    const prev = cellMap.get(key) || { total: 0, correct: 0, totalMs: 0, lastIndex: it.index };
+    prev.total += 1;
+    prev.correct += it.isCorrect ? 1 : 0;
+    prev.totalMs += Number(it.timeTakenMs) || 0;
+    prev.lastIndex = it.index;
+    cellMap.set(key, prev);
+  }
+
+  const getStyle = (cell) => {
+    if (!cell) return { backgroundColor: '#e2e6ef', color: '#586380' };
+    const acc = Math.round((cell.correct / cell.total) * 100);
+    const avgMs = cell.totalMs / cell.total;
+    if (acc < 50) return { backgroundColor: '#e37c73', color: '#3b1210' };
+    if (acc < 100) return { backgroundColor: '#efb066', color: '#3f2408' };
+    if (avgMs <= 2500) return { backgroundColor: '#4ea677', color: '#14291e' };
+    if (avgMs <= 4500) return { backgroundColor: '#9fd392', color: '#1d3318' };
+    return { backgroundColor: '#ebd377', color: '#3b3210' };
+  };
+
+  return (
+    <section className={`${panel} space-y-2.5`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className={heading}>Heatmap Perkalian Sesi Ini (1–{maxNum})</h3>
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-slate-veil)]">
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-[2px] inline-block" style={{ backgroundColor: '#4ea677' }} />
+            Cepat
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-[2px] inline-block" style={{ backgroundColor: '#ebd377' }} />
+            Lambat
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-2.5 h-2.5 rounded-[2px] inline-block" style={{ backgroundColor: '#e37c73' }} />
+            Salah
+          </span>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto -mx-3 px-3">
+        <div
+          className="grid gap-1 font-math min-w-[380px]"
+          style={{ gridTemplateColumns: `24px repeat(${maxNum}, minmax(26px, 1fr))` }}
+        >
+          <div className="h-6 flex items-center justify-center text-[11px] font-bold text-[var(--color-slate-veil)]">×</div>
+          {nums.map((c) => (
+            <div key={`hc-${c}`} className="h-6 flex items-center justify-center text-[11px] font-bold text-[var(--color-slate-veil)]">
+              {c}
+            </div>
+          ))}
+          {nums.map((r) => (
+            <div key={`hr-${r}`} className="contents">
+              <div className="h-7 flex items-center justify-center text-[11px] font-bold text-[var(--color-slate-veil)]">
+                {r}
+              </div>
+              {nums.map((c) => {
+                const key = `${Math.min(r, c)}x${Math.max(r, c)}`;
+                const cell = cellMap.get(key);
+                const acc = cell ? Math.round((cell.correct / cell.total) * 100) : null;
+                const isSelected = cell && cell.lastIndex === selectedIndex;
+                return (
+                  <button
+                    key={`${r}-${c}`}
+                    type="button"
+                    disabled={!cell}
+                    onClick={() => cell && onSelectIndex(cell.lastIndex)}
+                    style={getStyle(cell)}
+                    title={cell ? `${r} × ${c} = ${r * c} | ${cell.correct}/${cell.total} benar` : `${r} × ${c}`}
+                    className={`h-7 rounded-[4px] text-[11px] font-bold flex items-center justify-center ${
+                      isSelected ? 'ring-2 ring-[var(--color-iris-bolt)] z-10' : ''
+                    }`}
+                  >
+                    {acc !== null ? acc : '–'}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function SpeedMathResults({ summary }) {
   const { score, totalTime, targetScore, details } = summary;
   const [selectedIndex, setSelectedIndex] = useState(() => Math.max(0, details.findIndex((item) => !item.isCorrect)));
@@ -214,6 +317,12 @@ export default function SpeedMathResults({ summary }) {
           )}
         </div>
       )}
+
+      <SessionMultiplicationHeatmap
+        items={items}
+        selectedIndex={selectedIndex}
+        onSelectIndex={setSelectedIndex}
+      />
     </div>
   );
 }
