@@ -31,8 +31,8 @@ export const ADAPTIVE_CONFIG = {
     learning: 50,
   },
 
-  // Interval Spaced Repetition dalam jam (30 menit -> 4 jam -> 1 hari -> 3 hari -> 7 hari -> 14 hari)
-  spacedIntervalsHours: [0.5, 4, 24, 72, 168, 336],
+  // Interval Spaced Repetition dalam jam (1 menit -> 5 menit -> 1 jam -> 1 hari -> 3 hari -> 7 hari -> 14 hari)
+  spacedIntervalsHours: [1 / 60, 5 / 60, 1, 24, 72, 168, 336],
 
   // Aturan keberagaman (Diversity Engine)
   diversity: {
