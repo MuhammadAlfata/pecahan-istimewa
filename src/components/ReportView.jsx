@@ -11,6 +11,7 @@ import {
   OperationTrendChart,
   OperationWeaknessPanel,
 } from './OperationAnalytics';
+import AdaptiveMultiplicationPanel from './AdaptiveMultiplicationPanel';
 import TargetedDrillModal from './TargetedDrillModal';
 
 const TIME_FILTERS = [
@@ -774,13 +775,20 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
         </div>
       </section>
 
-      {/* 3. Heatmap Khusus Tiap Operasi */}
-      <OperationHeatmapPanel
-        opFilter={opFilter}
-        allQuestions={allQuestions}
-        unfilteredQuestions={unfilteredQuestions}
-        onSelectOpFilter={setOpFilter}
-      />
+      {/* 3. Heatmap Khusus Tiap Operasi (untuk × Kali gunakan satu heatmap adaptif 1-12) */}
+      {opFilter !== 'mul' && (
+        <OperationHeatmapPanel
+          opFilter={opFilter}
+          allQuestions={allQuestions}
+          unfilteredQuestions={unfilteredQuestions}
+          onSelectOpFilter={setOpFilter}
+        />
+      )}
+
+      {/* 3b. Profil Penguasaan Perkalian Adaptif (1-12) */}
+      {(opFilter === 'all' || opFilter === 'mul') && (
+        <AdaptiveMultiplicationPanel userId={user?._id} historicalQuestions={unfilteredQuestions} />
+      )}
 
       {/* 4. Tren Akurasi & Titik Lemah Per Operasi */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

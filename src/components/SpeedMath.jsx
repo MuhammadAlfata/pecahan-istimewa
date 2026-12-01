@@ -9,7 +9,20 @@ import {
   generateSpeedMathQuestion,
   scoreSpeedMathAnswer,
 } from '../data/mathData';
-import { saveSession } from '../lib/api';
+import {
+  calculateAdaptiveScore,
+  selectNextAdaptiveQuestion,
+} from '../lib/adaptive/engine';
+import {
+  loadLocalMultiplicationProfiles,
+  recordLocalAdaptiveAttempt,
+  saveLocalMultiplicationProfiles,
+} from '../lib/adaptive/storage';
+import {
+  fetchAdaptiveMultiplication,
+  recordAdaptiveMultiplicationAttempt,
+  saveSession,
+} from '../lib/api';
 import { AnimatedNumber, SegmentedControl, useSmoothScroll } from '../lib/motion';
 import AdditionLesson from './AdditionLesson';
 import SubtractionLesson from './SubtractionLesson';
@@ -185,6 +198,22 @@ export default function SpeedMath({ user, onBack }) {
   const delayRef = useRef(null);
   const inputRef = useRef(null);
   const cardRef = useRef(null);
+  const adaptiveProfilesRef = useRef(loadLocalMultiplicationProfiles(userId));
+  const adaptiveQueueRef = useRef([]);
+  const sessionIdRef = useRef(`sm-${Date.now()}`);
+
+  useEffect(() => {
+    adaptiveProfilesRef.current = loadLocalMultiplicationProfiles(userId);
+    if (!userId) return;
+    fetchAdaptiveMultiplication(userId)
+      .then((res) => {
+        if (res.facts && Object.keys(res.facts).length > 0) {
+          adaptiveProfilesRef.current = { ...adaptiveProfilesRef.current, ...res.facts };
+          saveLocalMultiplicationProfiles(userId, adaptiveProfilesRef.current);
+        }
+      })
+      .catch(() => {});
+  }, [userId]);
 
   const loadNext = useCallback(
     (nextOps = ops, nextRange = range, nextNeg = allowNegative) => {
@@ -192,9 +221,24 @@ export default function SpeedMath({ user, onBack }) {
         clearTimeout(delayRef.current);
         delayRef.current = null;
       }
+      const pickedOp = nextOps[Math.floor(Math.random() * nextOps.length)];
+      let nextQ;
+      if (pickedOp === 'mul' && !nextNeg) {
+        nextQ = selectNextAdaptiveQuestion(adaptiveProfilesRef.current, adaptiveQueueRef.current, {
+          min: 1,
+          max: Math.min(Math.max(nextRange, 10), 12),
+        });
+        adaptiveQueueRef.current = [
+          ...adaptiveQueueRef.current.slice(-5),
+          { canonicalId: nextQ.canonicalId, a: nextQ.numA, b: nextQ.numB },
+        ];
+      } else {
+        nextQ = generateSpeedMathQuestion([pickedOp], nextRange, nextNeg);
+      }
+
       setQuestion({
         id: `${Date.now()}-${Math.random()}`,
-        ...generateSpeedMathQuestion(nextOps, nextRange, nextNeg),
+        ...nextQ,
       });
       setAnswer('');
       setReviewState(null);
@@ -349,13 +393,44 @@ export default function SpeedMath({ user, onBack }) {
       sessionIndex: detailsRef.current.length,
     });
 
+    // Catat ke Adaptive Multiplication Engine jika soal perkalian positif
+    if (question.op === 'mul' && question.numA > 0 && question.numB > 0) {
+      const attemptPayload = {
+        a: question.numA,
+        b: question.numB,
+        question: question.text,
+        submittedAnswer: String(parsed),
+        correctAnswer: String(question.answer),
+        isCorrect: correct,
+        responseTimeMs: timeTakenMs,
+        assisted: false,
+        sessionId: sessionIdRef.current,
+        mode: 'adaptive',
+        timestamp: new Date().toISOString(),
+      };
+      const { profilesMap, updatedFact } = recordLocalAdaptiveAttempt(userId, attemptPayload);
+      adaptiveProfilesRef.current = profilesMap;
+      if (userId) {
+        recordAdaptiveMultiplicationAttempt({
+          userId,
+          factProfile: updatedFact,
+          attempt: attemptPayload,
+        }).catch(() => {});
+      }
+    }
+
     pulseCard(correct);
 
-    setScore((s) => scoreSpeedMathAnswer(s, correct));
     if (correct) {
-      setReviewState({ ok: true, message: `Benar (+${SPEED_MATH_CORRECT_POINTS}).` });
+      const pts =
+        question.op === 'mul'
+          ? calculateAdaptiveScore(true, timeTakenMs, question.priorMastery ?? 50)
+          : SPEED_MATH_CORRECT_POINTS;
+      setScore((s) => s + pts);
+      setReviewState({ ok: true, message: `Benar (+${pts}).` });
       delayRef.current = setTimeout(() => loadNext(), 700);
     } else {
+      setScore((s) => scoreSpeedMathAnswer(s, false));
       setReviewState({
         ok: false,
         message: `Salah (-${SPEED_MATH_WRONG_PENALTY}). Kunci jawaban: ${question.answer}`,
@@ -583,7 +658,12 @@ export default function SpeedMath({ user, onBack }) {
           </AnimatePresence>
 
           <form ref={cardRef} onSubmit={handleSubmit} className="qz-card p-6 sm:p-8 space-y-6">
-            <div className="py-8 px-4 text-center rounded-[8px] bg-[var(--color-lilac-wash)]">
+            <div className="py-8 px-4 text-center rounded-[8px] bg-[var(--color-lilac-wash)] space-y-2">
+              {question.adaptiveReason && (
+                <span className="inline-block px-2.5 py-0.5 rounded-[200px] bg-[var(--color-paper-white)] border border-[var(--color-mist-border)] text-[11px] font-semibold text-[var(--color-iris-bolt)]">
+                  Adaptif: {question.adaptiveReason}
+                </span>
+              )}
               <AnimatePresence mode="wait">
                 <motion.p
                   key={question.id}

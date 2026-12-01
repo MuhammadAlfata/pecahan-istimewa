@@ -4,6 +4,7 @@ const express = require('express');
 const User = require('../models/User');
 const Session = require('../models/Session');
 const DuelRoom = require('../models/DuelRoom');
+const MultiplicationProfile = require('../models/MultiplicationProfile');
 const { issueSession, loadSession, logout, requireUser, requireRole, rateLimit } = require('../auth');
 const ranked = require('../ranked/routes');
 
@@ -308,6 +309,66 @@ router.post('/duel/:code/answer', async (req, res) => {
 
     await room.save();
     res.json({ success: true, room });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Adaptive Multiplication Learning Profile & Immutable Attempts API
+router.get('/adaptive/multiplication/:userId', async (req, res) => {
+  try {
+    const doc = await MultiplicationProfile.findOne({ userId: req.params.userId }).lean();
+    res.json({
+      success: true,
+      facts: doc?.facts || {},
+      attemptsCount: doc?.attempts?.length || 0,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/adaptive/multiplication/attempt', async (req, res) => {
+  try {
+    const { userId, factProfile, attempt } = req.body || {};
+    if (!userId || !factProfile?.canonicalId || !attempt) {
+      return res.status(400).json({ error: 'Payload percobaan adaptif tidak lengkap.' });
+    }
+
+    const update = {
+      $set: {
+        [`facts.${factProfile.canonicalId}`]: factProfile,
+        updatedAt: new Date(),
+      },
+      $push: {
+        attempts: {
+          $each: [
+            {
+              canonicalId: factProfile.canonicalId,
+              a: Number(attempt.a),
+              b: Number(attempt.b),
+              question: String(attempt.question || `${attempt.a} × ${attempt.b} =`),
+              submittedAnswer: String(attempt.submittedAnswer || ''),
+              correctAnswer: String(attempt.correctAnswer || Number(attempt.a) * Number(attempt.b)),
+              isCorrect: Boolean(attempt.isCorrect),
+              responseTimeMs: Math.max(0, Number(attempt.responseTimeMs) || 0),
+              assisted: Boolean(attempt.assisted),
+              sessionId: String(attempt.sessionId || ''),
+              mode: String(attempt.mode || 'adaptive'),
+              timestamp: attempt.timestamp ? new Date(attempt.timestamp) : new Date(),
+            },
+          ],
+          $slice: -500,
+        },
+      },
+    };
+
+    await MultiplicationProfile.findOneAndUpdate({ userId }, update, {
+      upsert: true,
+      new: true,
+    });
+
+    res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -89,3 +89,9 @@ export const fetchDuelRoom = (code) => request(`/duel/${encodeURIComponent(code)
 export const closeDuelRoom = (code) => send(`/duel/${encodeURIComponent(code)}/close`, {});
 export const fetchDuelHistory = () => request('/duel/history');
 export const submitDuelAnswer = (code, data) => send(`/duel/${encodeURIComponent(code)}/answer`, data);
+
+// Adaptive Multiplication Learning API
+export const fetchAdaptiveMultiplication = (userId) =>
+  request(`/adaptive/multiplication/${encodeURIComponent(userId)}`);
+export const recordAdaptiveMultiplicationAttempt = (data) =>
+  send('/adaptive/multiplication/attempt', data);
