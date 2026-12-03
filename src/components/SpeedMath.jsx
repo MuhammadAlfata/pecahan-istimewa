@@ -172,6 +172,7 @@ export default function SpeedMath({ user, onBack }) {
   const [allowNegative, setAllowNegative] = useState(false);
   const [examTimeMin, setExamTimeMin] = useState(1);
   const [examTimeInput, setExamTimeInput] = useState(1);
+  const [examStyle, setExamStyle] = useState('normal'); // 'normal' | 'reverse' (Tebak Pasangan dari Hasil)
   const [targetScoreInput, setTargetScoreInput] = useState('');
   const [targetScore, setTargetScore] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -180,6 +181,7 @@ export default function SpeedMath({ user, onBack }) {
   const [displayTime, setDisplayTime] = useState('00:00');
   const [score, setScore] = useState(0);
   const [answer, setAnswer] = useState('');
+  const [answerB, setAnswerB] = useState('');
   const [reviewState, setReviewState] = useState(null);
   const [validationMsg, setValidationMsg] = useState('');
   const [summaryModal, setSummaryModal] = useState(null);
@@ -197,6 +199,7 @@ export default function SpeedMath({ user, onBack }) {
   const deadlineRef = useRef(null);
   const delayRef = useRef(null);
   const inputRef = useRef(null);
+  const inputBRef = useRef(null);
   const cardRef = useRef(null);
   const adaptiveProfilesRef = useRef(loadLocalMultiplicationProfiles(userId));
   const adaptiveQueueRef = useRef([]);
@@ -216,7 +219,7 @@ export default function SpeedMath({ user, onBack }) {
   }, [userId]);
 
   const loadNext = useCallback(
-    (nextOps = ops, nextRange = range, nextNeg = allowNegative) => {
+    (nextOps = ops, nextRange = range, nextNeg = allowNegative, nextStyle = examStyle) => {
       if (delayRef.current) {
         clearTimeout(delayRef.current);
         delayRef.current = null;
@@ -225,7 +228,7 @@ export default function SpeedMath({ user, onBack }) {
       let nextQ;
       if (pickedOp === 'mul' && !nextNeg) {
         nextQ = selectNextAdaptiveQuestion(adaptiveProfilesRef.current, adaptiveQueueRef.current, {
-          min: 1,
+          min: nextStyle === 'reverse' ? 2 : 1,
           max: Math.min(Math.max(nextRange, 10), 12),
         });
         adaptiveQueueRef.current = [
@@ -241,12 +244,13 @@ export default function SpeedMath({ user, onBack }) {
         ...nextQ,
       });
       setAnswer('');
+      setAnswerB('');
       setReviewState(null);
       setValidationMsg('');
       questionStartRef.current = Date.now();
-      setTimeout(() => inputRef.current?.focus(), 20);
+      setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 20);
     },
-    [ops, range, allowNegative]
+    [ops, range, allowNegative, examStyle]
   );
 
   useEffect(() => {
@@ -348,6 +352,9 @@ export default function SpeedMath({ user, onBack }) {
     loadNext(ops, range, allowNegative);
   };
 
+  const opSymbol =
+    question.op === 'sub' ? '−' : question.op === 'mul' ? '×' : question.op === 'div' ? '÷' : '+';
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (deadlineRef.current !== null && Date.now() >= deadlineRef.current) return;
@@ -356,14 +363,51 @@ export default function SpeedMath({ user, onBack }) {
       return;
     }
 
-    const parsed = parseInt(answer.trim(), 10);
-    if (Number.isNaN(parsed)) {
-      setValidationMsg('Masukkan angka terlebih dahulu.');
-      return;
+    let correct = false;
+    let userAnswerText = '';
+    let correctAnswerText = String(question.answer);
+    let parsed = NaN;
+
+    if (examStyle === 'reverse') {
+      const aVal = parseInt(answer.trim(), 10);
+      const bVal = parseInt(answerB.trim(), 10);
+      if (Number.isNaN(aVal) || Number.isNaN(bVal)) {
+        setValidationMsg('Masukkan kedua angka terlebih dahulu.');
+        return;
+      }
+      if (question.op === 'mul' && (aVal <= 1 || bVal <= 1)) {
+        setValidationMsg('Gunakan dua angka lebih dari 1 untuk perkalian.');
+        return;
+      }
+      if (question.op === 'add' && (aVal <= 0 || bVal <= 0)) {
+        setValidationMsg('Gunakan dua angka positif lebih dari 0.');
+        return;
+      }
+      const computed =
+        question.op === 'add'
+          ? aVal + bVal
+          : question.op === 'sub'
+            ? aVal - bVal
+            : question.op === 'mul'
+              ? aVal * bVal
+              : bVal !== 0 && aVal % bVal === 0
+                ? aVal / bVal
+                : NaN;
+      correct = computed === question.answer;
+      parsed = computed;
+      userAnswerText = `${aVal} ${opSymbol} ${bVal}`;
+      correctAnswerText = `${question.numA} ${opSymbol} ${question.numB}`;
+    } else {
+      parsed = parseInt(answer.trim(), 10);
+      if (Number.isNaN(parsed)) {
+        setValidationMsg('Masukkan angka terlebih dahulu.');
+        return;
+      }
+      correct = parsed === question.answer;
+      userAnswerText = String(parsed);
     }
 
     setValidationMsg('');
-    const correct = parsed === question.answer;
     const timeTakenMs = Date.now() - questionStartRef.current;
 
     // Diagnostik tipe error
@@ -379,9 +423,12 @@ export default function SpeedMath({ user, onBack }) {
     }
 
     detailsRef.current.push({
-      question: question.text,
-      userAnswer: String(parsed),
-      correctAnswer: String(question.answer),
+      question:
+        examStyle === 'reverse'
+          ? `? ${opSymbol} ? = ${question.answer}`
+          : question.text,
+      userAnswer: userAnswerText,
+      correctAnswer: correctAnswerText,
       isCorrect: correct,
       timeTakenMs,
       op: question.op || 'add',
@@ -433,7 +480,10 @@ export default function SpeedMath({ user, onBack }) {
       setScore((s) => scoreSpeedMathAnswer(s, false));
       setReviewState({
         ok: false,
-        message: `Salah (-${SPEED_MATH_WRONG_PENALTY}). Kunci jawaban: ${question.answer}`,
+        message:
+          examStyle === 'reverse'
+            ? `Salah (-${SPEED_MATH_WRONG_PENALTY}). Contoh benar: ${correctAnswerText} = ${question.answer}`
+            : `Salah (-${SPEED_MATH_WRONG_PENALTY}). Kunci jawaban: ${question.answer}`,
       });
       // Flash kunci jawaban sebentar (1.4 detik) lalu otomatis lanjut ke soal berikutnya
       delayRef.current = setTimeout(() => loadNext(), 1400);
@@ -657,6 +707,29 @@ export default function SpeedMath({ user, onBack }) {
             )}
           </AnimatePresence>
 
+          {/* Format Soal Quick Switcher */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--color-slate-veil)]">
+              Format Soal:
+            </span>
+            <SegmentedControl
+              ariaLabel="Pilih format soal ujian"
+              layoutId="speedmath-exam-style"
+              value={examStyle}
+              onChange={(nextStyle) => {
+                setExamStyle(nextStyle);
+                setScore(0);
+                detailsRef.current = [];
+                setTimerKey((k) => k + 1);
+                loadNext(ops, range, allowNegative, nextStyle);
+              }}
+              options={[
+                { id: 'normal', label: 'Cari Hasil (7 × 8 = ?)' },
+                { id: 'reverse', label: 'Tebak Pasangan (? × ? = 56)' },
+              ]}
+            />
+          </div>
+
           <form ref={cardRef} onSubmit={handleSubmit} className="qz-card p-6 sm:p-8 space-y-6">
             <div className="py-8 px-4 text-center rounded-[8px] bg-[var(--color-lilac-wash)]">
               <AnimatePresence mode="wait">
@@ -668,33 +741,80 @@ export default function SpeedMath({ user, onBack }) {
                   transition={{ duration: 0.14 }}
                   className="font-math text-4xl sm:text-5xl font-bold text-[var(--color-ink-charcoal)]"
                 >
-                  {question.text}
+                  {examStyle === 'reverse' ? `? ${opSymbol} ? = ${question.answer}` : question.text}
                 </motion.p>
               </AnimatePresence>
             </div>
 
-            <div className="space-y-2">
-              <label
-                htmlFor="sm-answer-input"
-                className="block text-sm font-semibold text-[var(--color-ink-charcoal)]"
-              >
-                Ketik jawabanmu
-              </label>
-              <input
-                ref={inputRef}
-                id="sm-answer-input"
-                type="text"
-                inputMode={allowNegative ? 'decimal' : 'numeric'}
-                pattern={allowNegative ? undefined : '[0-9]*'}
-                enterKeyHint="send"
-                autoFocus
-                value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
-                placeholder="Ketik angka hasil..."
-                autoComplete="off"
-                className="qz-input w-full min-h-[56px] px-4 py-3 text-center font-math text-2xl sm:text-3xl font-bold placeholder:text-base placeholder:font-normal"
-              />
-            </div>
+            {examStyle === 'reverse' ? (
+              <div className="space-y-2">
+                <p className="block text-sm font-semibold text-[var(--color-ink-charcoal)]">
+                  Isi dua angka yang menghasilkan{' '}
+                  <span className="font-math text-[var(--color-iris-bolt)]">{question.answer}</span>
+                </p>
+                <div className="flex items-center gap-2.5">
+                  <input
+                    ref={inputRef}
+                    aria-label="Angka pertama"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    enterKeyHint="next"
+                    autoFocus
+                    value={answer}
+                    onChange={(e) => setAnswer(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !answerB.trim()) {
+                        e.preventDefault();
+                        inputBRef.current?.focus({ preventScroll: true });
+                      }
+                    }}
+                    placeholder="Angka 1"
+                    autoComplete="off"
+                    className="qz-input flex-1 min-w-0 min-h-[56px] px-3 py-3 text-center font-math text-2xl sm:text-3xl font-bold placeholder:text-sm placeholder:font-normal"
+                  />
+                  <span className="font-math text-3xl font-bold text-[var(--color-iris-bolt)] shrink-0">
+                    {opSymbol}
+                  </span>
+                  <input
+                    ref={inputBRef}
+                    aria-label="Angka kedua"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    enterKeyHint="send"
+                    value={answerB}
+                    onChange={(e) => setAnswerB(e.target.value)}
+                    placeholder="Angka 2"
+                    autoComplete="off"
+                    className="qz-input flex-1 min-w-0 min-h-[56px] px-3 py-3 text-center font-math text-2xl sm:text-3xl font-bold placeholder:text-sm placeholder:font-normal"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <label
+                  htmlFor="sm-answer-input"
+                  className="block text-sm font-semibold text-[var(--color-ink-charcoal)]"
+                >
+                  Ketik jawabanmu
+                </label>
+                <input
+                  ref={inputRef}
+                  id="sm-answer-input"
+                  type="text"
+                  inputMode={allowNegative ? 'decimal' : 'numeric'}
+                  pattern={allowNegative ? undefined : '[0-9]*'}
+                  enterKeyHint="send"
+                  autoFocus
+                  value={answer}
+                  onChange={(e) => setAnswer(e.target.value)}
+                  placeholder="Ketik angka hasil..."
+                  autoComplete="off"
+                  className="qz-input w-full min-h-[56px] px-4 py-3 text-center font-math text-2xl sm:text-3xl font-bold placeholder:text-base placeholder:font-normal"
+                />
+              </div>
+            )}
 
             {validationMsg && (
               <p
