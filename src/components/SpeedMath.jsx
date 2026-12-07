@@ -166,9 +166,10 @@ function SpeedMathStudy({ onPracticeOp }) {
 
 export default function SpeedMath({ user, onBack }) {
   const { prefersReducedMotion } = useSmoothScroll();
-  const [subMode, setSubMode] = useState('belajar'); // 'belajar' | 'latihan' | 'ujian'
+  const [subMode, setSubMode] = useState('belajar'); // 'belajar' | 'ujian'
   const [ops, setOps] = useState(['add', 'sub', 'mul', 'div']);
-  const [range, setRange] = useState(20);
+  const [minRange, setMinRange] = useState(1);
+  const [range, setRange] = useState(12);
   const [allowNegative, setAllowNegative] = useState(false);
   const [examTimeMin, setExamTimeMin] = useState(1);
   const [examTimeInput, setExamTimeInput] = useState(1);
@@ -191,7 +192,7 @@ export default function SpeedMath({ user, onBack }) {
   }));
 
   const isExam = subMode === 'ujian';
-  const durationMs = isExam ? examTimeMin * 60000 : null;
+  const durationMs = isExam && examTimeMin > 0 ? examTimeMin * 60000 : null;
   const userId = user?._id;
 
   const detailsRef = useRef([]);
@@ -219,24 +220,33 @@ export default function SpeedMath({ user, onBack }) {
   }, [userId]);
 
   const loadNext = useCallback(
-    (nextOps = ops, nextRange = range, nextNeg = allowNegative, nextStyle = examStyle) => {
+    (
+      nextOps = ops,
+      nextRange = range,
+      nextNeg = allowNegative,
+      nextStyle = examStyle,
+      nextMin = minRange
+    ) => {
       if (delayRef.current) {
         clearTimeout(delayRef.current);
         delayRef.current = null;
       }
+      const lo = Math.max(1, Math.min(Number(nextMin) || 1, Number(nextRange) || 10));
+      const hi = Math.max(lo, Number(nextRange) || 10);
       const pickedOp = nextOps[Math.floor(Math.random() * nextOps.length)];
       let nextQ;
-      if (pickedOp === 'mul' && !nextNeg) {
+      // Gunakan Adaptive Engine hanya jika perkalian dalam rentang 1..12
+      if (pickedOp === 'mul' && !nextNeg && hi <= 12) {
         nextQ = selectNextAdaptiveQuestion(adaptiveProfilesRef.current, adaptiveQueueRef.current, {
-          min: nextStyle === 'reverse' ? 2 : 1,
-          max: Math.min(Math.max(nextRange, 10), 12),
+          min: nextStyle === 'reverse' ? Math.max(2, lo) : lo,
+          max: hi,
         });
         adaptiveQueueRef.current = [
           ...adaptiveQueueRef.current.slice(-5),
           { canonicalId: nextQ.canonicalId, a: nextQ.numA, b: nextQ.numB },
         ];
       } else {
-        nextQ = generateSpeedMathQuestion([pickedOp], nextRange, nextNeg);
+        nextQ = generateSpeedMathQuestion([pickedOp], hi, nextNeg, lo);
       }
 
       setQuestion({
@@ -250,7 +260,7 @@ export default function SpeedMath({ user, onBack }) {
       questionStartRef.current = Date.now();
       setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 20);
     },
-    [ops, range, allowNegative, examStyle]
+    [ops, range, allowNegative, examStyle, minRange]
   );
 
   useEffect(() => {
@@ -538,14 +548,43 @@ export default function SpeedMath({ user, onBack }) {
           {/* Practice / Exam Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs sm:text-sm text-[var(--color-slate-veil)]">
-              {isExam
-                ? user
-                  ? `Ujian ${examTimeMin} menit · Skor disimpan ke Rapor`
-                  : `Ujian ${examTimeMin} menit · Masuk akun untuk simpan skor`
-                : 'Latihan bebas tanpa batas waktu'}
+              {examTimeMin === 0
+                ? 'Mode Tanpa Batas Waktu · Rentang ' + minRange + '–' + range
+                : user
+                  ? `Ujian ${examTimeMin} menit · Rentang ${minRange}–${range} · Skor disimpan ke Rapor`
+                  : `Ujian ${examTimeMin} menit · Rentang ${minRange}–${range}`}
             </span>
 
             <div className="flex flex-wrap items-center gap-2">
+              {examTimeMin === 0 && detailsRef.current.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const details = [...detailsRef.current];
+                    const totalCorrect = details.filter((d) => d.isCorrect).length;
+                    const totalTime = details.reduce((s, d) => s + (d.timeTakenMs || 0), 0);
+                    if (userId) {
+                      saveSession({
+                        quizType: 'Hitung Cepat',
+                        totalScore: score,
+                        totalTime,
+                        questionsDetail: details,
+                      }).catch(() => {});
+                    }
+                    setSummaryModal({
+                      score,
+                      totalAnswered: details.length,
+                      totalCorrect,
+                      totalTime,
+                      targetScore,
+                      details,
+                    });
+                  }}
+                  className="qz-btn-pill min-h-[40px] px-3.5 text-xs"
+                >
+                  Selesai &amp; Simpan
+                </button>
+              )}
               <div className="qz-btn-utility min-h-[40px] px-3.5 inline-flex items-center gap-1.5 tabular-nums text-xs sm:text-sm">
                 <IconClock className="w-4 h-4 text-[var(--color-slate-veil)]" />
                 <span>{displayTime}</span>
@@ -608,24 +647,67 @@ export default function SpeedMath({ user, onBack }) {
                   </div>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <p className="text-sm font-semibold text-[var(--color-ink-charcoal)]">
-                    Angka maksimal
+                    Rentang angka (Min – Max)
                   </p>
-                  <div className="flex flex-wrap gap-2">
-                    {[10, 20, 50, 100, 500, 1000].map((val) => (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setRange(val)}
-                        aria-pressed={range === val}
-                        className={`min-h-[40px] px-4 font-math text-xs sm:text-sm ${
-                          range === val ? 'qz-btn-pill' : 'qz-btn-utility'
-                        }`}
-                      >
-                        {val}
-                      </button>
-                    ))}
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { min: 1, max: 10, label: '1–10' },
+                      { min: 1, max: 12, label: '1–12' },
+                      { min: 10, max: 20, label: '10–20' },
+                      { min: 10, max: 50, label: '10–50' },
+                      { min: 10, max: 100, label: '10–100' },
+                      { min: 100, max: 500, label: '100–500' },
+                    ].map((p) => {
+                      const active = minRange === p.min && range === p.max;
+                      return (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => {
+                            setMinRange(p.min);
+                            setRange(p.max);
+                          }}
+                          aria-pressed={active}
+                          className={`min-h-[38px] px-3 font-math text-xs sm:text-sm ${
+                            active ? 'qz-btn-pill' : 'qz-btn-utility'
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5 max-w-xs">
+                    <div className="space-y-1">
+                      <label htmlFor="sm-min-range" className="block text-xs text-[var(--color-slate-veil)]">
+                        Angka minimal
+                      </label>
+                      <input
+                        id="sm-min-range"
+                        type="number"
+                        min="1"
+                        max="999"
+                        value={minRange}
+                        onChange={(e) => setMinRange(Math.max(1, Number(e.target.value) || 1))}
+                        className="qz-input w-full min-h-[38px] px-3 font-math text-sm font-bold"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label htmlFor="sm-max-range" className="block text-xs text-[var(--color-slate-veil)]">
+                        Angka maksimal
+                      </label>
+                      <input
+                        id="sm-max-range"
+                        type="number"
+                        min="1"
+                        max="1000"
+                        value={range}
+                        onChange={(e) => setRange(Math.max(1, Number(e.target.value) || 10))}
+                        className="qz-input w-full min-h-[38px] px-3 font-math text-sm font-bold"
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -660,7 +742,7 @@ export default function SpeedMath({ user, onBack }) {
                         Durasi ujian
                       </p>
                       <div className="flex flex-wrap gap-2">
-                        {[1, 3, 5].map((m) => (
+                        {[1, 3, 5, 0].map((m) => (
                           <button
                             key={m}
                             type="button"
@@ -670,7 +752,7 @@ export default function SpeedMath({ user, onBack }) {
                               examTimeInput === m ? 'qz-btn-pill' : 'qz-btn-utility'
                             }`}
                           >
-                            {m} menit
+                            {m === 0 ? 'Tanpa batas' : `${m} menit`}
                           </button>
                         ))}
                       </div>

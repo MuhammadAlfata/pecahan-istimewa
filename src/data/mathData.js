@@ -1261,8 +1261,20 @@ function randomSignedNumber(max, allowNegative) {
   return num;
 }
 
-export function generateSpeedMathQuestion(ops, range, allowNegative) {
+function randomSignedRange(min, max, allowNegative) {
+  const lo = Math.max(1, Math.min(min, max));
+  const hi = Math.max(lo, max);
+  let num = randomInt(lo, hi);
+  if (allowNegative && Math.random() > 0.5) {
+    num = -num;
+  }
+  return num;
+}
+
+export function generateSpeedMathQuestion(ops, range, allowNegative, minRange = 1) {
   const op = ops[Math.floor(Math.random() * ops.length)];
+  const lo = Math.max(1, Math.min(Number(minRange) || 1, Number(range) || 10));
+  const hi = Math.max(lo, Number(range) || 10);
   let a;
   let b;
   let answer;
@@ -1270,36 +1282,36 @@ export function generateSpeedMathQuestion(ops, range, allowNegative) {
   let hasCarryOrBorrow = false;
 
   if (op === 'add') {
-    a = randomSignedNumber(range, allowNegative);
-    b = randomSignedNumber(range, allowNegative);
+    a = randomSignedRange(lo, hi, allowNegative);
+    b = randomSignedRange(lo, hi, allowNegative);
     answer = a + b;
     symbol = '+';
-    // Menghitung carry (satuan menjumlah >= 10 atau puluhan menjumlah >= 100)
     const onesA = Math.abs(a) % 10;
     const onesB = Math.abs(b) % 10;
     const tensA = Math.floor((Math.abs(a) % 100) / 10);
     const tensB = Math.floor((Math.abs(b) % 100) / 10);
     hasCarryOrBorrow = onesA + onesB >= 10 || tensA + tensB >= 10;
   } else if (op === 'sub') {
-    a = randomSignedNumber(range, allowNegative);
-    b = allowNegative ? randomSignedNumber(range, allowNegative) : randomInt(1, Math.max(1, a));
+    a = randomSignedRange(lo, hi, allowNegative);
+    b = allowNegative
+      ? randomSignedRange(lo, hi, allowNegative)
+      : randomInt(Math.min(lo, Math.max(1, a)), Math.max(1, a));
     answer = a - b;
     symbol = '-';
-    // Menghitung pinjaman (borrow)
     const onesA = Math.abs(a) % 10;
     const onesB = Math.abs(b) % 10;
     hasCarryOrBorrow = onesA < onesB;
   } else if (op === 'mul') {
-    const limit = Math.min(range, 20);
-    a = randomSignedNumber(limit, allowNegative);
-    b = randomSignedNumber(limit, allowNegative);
+    a = randomSignedRange(lo, hi, allowNegative);
+    b = randomSignedRange(lo, hi, allowNegative);
     answer = a * b;
     symbol = '×';
     hasCarryOrBorrow = Math.abs(a) > 10 || Math.abs(b) > 10;
   } else {
-    const limit = Math.min(range, 20);
-    b = randomSignedNumber(limit, allowNegative) || 2;
-    answer = randomSignedNumber(limit, allowNegative);
+    const divLo = Math.max(2, lo);
+    const divHi = Math.max(divLo, Math.min(hi, 50));
+    b = randomSignedRange(divLo, divHi, allowNegative) || 2;
+    answer = randomSignedRange(lo, Math.max(lo, Math.min(hi, 50)), allowNegative);
     a = b * answer;
     symbol = '÷';
     hasCarryOrBorrow = false;
