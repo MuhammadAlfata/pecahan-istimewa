@@ -556,14 +556,15 @@ export default function SpeedMath({ user, onBack }) {
             </span>
 
             <div className="flex flex-wrap items-center gap-2">
-              {examTimeMin === 0 && detailsRef.current.length > 0 && (
+              {examTimeMin === 0 && (
                 <button
                   type="button"
                   onClick={() => {
+                    if (delayRef.current) clearTimeout(delayRef.current);
                     const details = [...detailsRef.current];
                     const totalCorrect = details.filter((d) => d.isCorrect).length;
                     const totalTime = details.reduce((s, d) => s + (d.timeTakenMs || 0), 0);
-                    if (userId) {
+                    if (userId && details.length > 0) {
                       saveSession({
                         quizType: 'Hitung Cepat',
                         totalScore: score,
@@ -580,9 +581,9 @@ export default function SpeedMath({ user, onBack }) {
                       details,
                     });
                   }}
-                  className="qz-btn-pill min-h-[40px] px-3.5 text-xs"
+                  className="qz-btn-pill min-h-[40px] px-4 text-xs"
                 >
-                  Selesai &amp; Simpan
+                  Akhiri Ujian
                 </button>
               )}
               <div className="qz-btn-utility min-h-[40px] px-3.5 inline-flex items-center gap-1.5 tabular-nums text-xs sm:text-sm">
@@ -933,15 +934,47 @@ export default function SpeedMath({ user, onBack }) {
               )}
             </AnimatePresence>
 
-            <motion.button
-              type="submit"
-              onPointerDown={(e) => e.preventDefault()}
-              onMouseDown={(e) => e.preventDefault()}
-              whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
-              className="qz-btn-pill w-full min-h-[48px] px-6 py-3 text-base"
-            >
-              {reviewState ? 'Soal Berikutnya' : 'Jawab'}
-            </motion.button>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <motion.button
+                type="submit"
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
+                className="qz-btn-pill flex-1 min-h-[48px] px-6 py-3 text-base"
+              >
+                {reviewState ? 'Soal Berikutnya' : 'Jawab'}
+              </motion.button>
+              {examTimeMin === 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (delayRef.current) clearTimeout(delayRef.current);
+                    const details = [...detailsRef.current];
+                    const totalCorrect = details.filter((d) => d.isCorrect).length;
+                    const totalTime = details.reduce((s, d) => s + (d.timeTakenMs || 0), 0);
+                    if (userId && details.length > 0) {
+                      saveSession({
+                        quizType: 'Hitung Cepat',
+                        totalScore: score,
+                        totalTime,
+                        questionsDetail: details,
+                      }).catch(() => {});
+                    }
+                    setSummaryModal({
+                      score,
+                      totalAnswered: details.length,
+                      totalCorrect,
+                      totalTime,
+                      targetScore,
+                      details,
+                    });
+                  }}
+                  className="qz-btn-pill-outline min-h-[48px] px-5 py-3 text-sm shrink-0"
+                >
+                  Akhiri Ujian
+                </button>
+              )}
+            </div>
           </form>
         </div>
       )}
