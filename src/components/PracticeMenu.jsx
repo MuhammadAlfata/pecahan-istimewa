@@ -41,6 +41,17 @@ const TOPIC_CARDS = [
     frontSub: '8 + 6 + 1 = 15 (habis dibagi 3)',
   },
   {
+    id: 'specialNumbers',
+    title: 'Bilangan Khusus',
+    subtitle: 'Pelajari prima 1–100, paritas ganjil/genap, kuadrat, kubik, dan deret khusus TIU CPNS.',
+    cta: 'Buka Bilangan Khusus',
+    pastel: 'var(--pastel-violet)',
+    modes: 'Belajar · Ujian TIU',
+    frontLabel: 'TIU CPNS',
+    frontMain: 'Prima · n² · n³',
+    frontSub: 'Saringan 1–100 & Deret Khusus',
+  },
+  {
     id: 'duel',
     title: 'Mode Duel Online',
     subtitle: 'Bagikan kode room ke teman dan tanding tarik tambang secara langsung.',

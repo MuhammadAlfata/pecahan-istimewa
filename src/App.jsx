@@ -9,6 +9,7 @@ import Modal from './components/Modal';
 import PracticeMenu from './components/PracticeMenu';
 import ReportView from './components/ReportView';
 import Shell from './components/Shell';
+import SpecialNumbersMode from './components/SpecialNumbersMode';
 import SpeedMath from './components/SpeedMath';
 import { fetchAuthUser, loginUser, logoutUser, registerUser } from './lib/api';
 import { SmoothScrollProvider, useSmoothScroll } from './lib/motion';
@@ -163,6 +164,9 @@ function StudioRoutes() {
 
     if (activeTopic === 'duel') {
       return <DuelMode user={user} onBack={() => handleSelectTopic(null)} />;
+    }
+    if (activeTopic === 'specialNumbers') {
+      return <SpecialNumbersMode user={user} onBack={() => handleSelectTopic(null)} />;
     }
 
     if (activeTopic) {

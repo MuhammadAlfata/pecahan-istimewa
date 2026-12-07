@@ -28,6 +28,7 @@ const OPERATION_FILTERS = [
   { id: 'mul', label: '× Kali' },
   { id: 'div', label: '÷ Bagi' },
   { id: 'fractions', label: 'Pecahan Istimewa' },
+  { id: 'specialNumbers', label: 'Bilangan Khusus' },
 ];
 
 function getSessionTimestamp(session) {
@@ -329,7 +330,9 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
         s.questionsDetail.forEach((q) => {
           let qOp = q.op;
           if (!qOp) {
-            if (s.quizType === 'Tes Kilat' || s.quizType?.toLowerCase().includes('pecahan')) {
+            if (s.quizType === 'Bilangan Khusus') {
+              qOp = 'specialNumbers';
+            } else if (s.quizType === 'Tes Kilat' || s.quizType?.toLowerCase().includes('pecahan')) {
               qOp = 'fractions';
             } else if (s.quizType === 'Aturan Pembagian') {
               qOp = 'div';

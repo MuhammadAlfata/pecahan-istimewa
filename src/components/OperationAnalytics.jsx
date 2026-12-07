@@ -7,6 +7,7 @@ const OP_META = {
   mul: { label: '× Perkalian', short: 'Kali' },
   div: { label: '÷ Pembagian', short: 'Bagi' },
   fractions: { label: 'Pecahan Istimewa', short: 'Pecahan' },
+  specialNumbers: { label: 'Bilangan Khusus', short: 'Bil. Khusus' },
 };
 
 function getHeatTone(cell, slowSecThreshold = 4.5) {
@@ -117,6 +118,7 @@ export function OperationHeatmapPanel({ opFilter, allQuestions, unfilteredQuesti
       mul: { total: 0, correct: 0, totalTime: 0 },
       div: { total: 0, correct: 0, totalTime: 0 },
       fractions: { total: 0, correct: 0, totalTime: 0 },
+      specialNumbers: { total: 0, correct: 0, totalTime: 0 },
     };
     unfilteredQuestions.forEach((q) => {
       if (q.op && map[q.op]) {
@@ -246,6 +248,7 @@ export function OperationHeatmapPanel({ opFilter, allQuestions, unfilteredQuesti
     mul: 'Heatmap Fakta Dasar Perkalian (2–9)',
     div: 'Heatmap Pembagian per Pembagi (÷2 sampai ÷10+)',
     fractions: 'Heatmap Pecahan Istimewa (Per Penyebut & Konversi)',
+    specialNumbers: 'Heatmap Bilangan Khusus TIU CPNS (Per Kategori)',
   };
 
   return (
@@ -259,7 +262,7 @@ export function OperationHeatmapPanel({ opFilter, allQuestions, unfilteredQuesti
 
       {/* 1. Semua Operasi */}
       {opFilter === 'all' && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {Object.entries(OP_META).map(([key, meta]) => {
             const cell = overviewByOp[key];
             const acc = cell.total ? Math.round((cell.correct / cell.total) * 100) : null;
@@ -476,6 +479,50 @@ export function OperationHeatmapPanel({ opFilter, allQuestions, unfilteredQuesti
         </div>
       )}
 
+      {/* 6. Bilangan Khusus (4 Kategori TIU CPNS) */}
+      {opFilter === 'specialNumbers' && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {[
+            { id: 'prime', label: 'Bilangan Prima' },
+            { id: 'parity', label: 'Ganjil & Genap' },
+            { id: 'squareCube', label: 'Kuadrat & Kubik' },
+            { id: 'sequence', label: 'Deret Khusus' },
+          ].map((cat) => {
+            const matched = allQuestions.filter((q) => {
+              if (q.op !== 'specialNumbers') return false;
+              if (q.placeValueLevel === cat.id) return true;
+              const t = String(q.question || '').toLowerCase();
+              if (cat.id === 'prime') return t.includes('prima');
+              if (cat.id === 'parity') return t.includes('paritas');
+              if (cat.id === 'squareCube') return t.includes('²') || t.includes('³');
+              return t.includes('deret');
+            });
+            const cell = {
+              total: matched.length,
+              correct: matched.filter((q) => q.isCorrect).length,
+              totalTime: matched.reduce((s, q) => s + (Number(q.timeTakenMs) || 3000), 0),
+            };
+            const acc = cell.total ? Math.round((cell.correct / cell.total) * 100) : null;
+            const avgSec = cell.total ? (cell.totalTime / cell.total / 1000).toFixed(1) : '-';
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                disabled={cell.total === 0}
+                onClick={() => setSelectedDetail({ title: cat.label, cell })}
+                className={`p-3 rounded-[8px] border text-left space-y-1 ${getHeatTone(cell, 5.0)}`}
+              >
+                <span className="block text-xs font-semibold">{cat.label}</span>
+                <p className="font-math text-xl font-bold">{acc !== null ? `${acc}%` : '-'}</p>
+                <span className="block text-[10px] opacity-80">
+                  {cell.total ? `${cell.total} soal · ${avgSec}s` : 'Belum ada'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Detail sel yang diklik */}
       {selectedDetail && (
         <div className="p-3 rounded-[8px] bg-[var(--color-lilac-wash)] border border-[var(--color-iris-bolt)] text-xs flex flex-wrap items-center justify-between gap-2">
@@ -513,7 +560,8 @@ export function OperationTrendChart({ filteredSessions, opFilter }) {
         if (opFilter === 'all') return true;
         let qOp = q.op;
         if (!qOp) {
-          if (s.quizType === 'Tes Kilat' || s.quizType?.toLowerCase().includes('pecahan')) qOp = 'fractions';
+          if (s.quizType === 'Bilangan Khusus') qOp = 'specialNumbers';
+          else if (s.quizType === 'Tes Kilat' || s.quizType?.toLowerCase().includes('pecahan')) qOp = 'fractions';
           else if (s.quizType === 'Aturan Pembagian') qOp = 'div';
           else if (q.question?.includes('+')) qOp = 'add';
           else if (q.question?.includes('-') || q.question?.includes('−')) qOp = 'sub';
