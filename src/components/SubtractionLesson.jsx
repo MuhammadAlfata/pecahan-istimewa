@@ -9,6 +9,7 @@ import {
 } from '../data/mathData';
 import { AnimatedNumber, SegmentedControl, useSmoothScroll } from '../lib/motion';
 import { speakIndonesian, stopSpeaking } from '../lib/speech';
+import AllFrom9Lesson from './AllFrom9Lesson';
 import {
   IconAlert,
   IconBack,
@@ -71,6 +72,7 @@ function angkaKeKata(n) {
 
 export default function SubtractionLesson({ onPracticeOp }) {
   const { prefersReducedMotion } = useSmoothScroll();
+  const [activeMethod, setActiveMethod] = useState('allFrom9'); // 'dekomposisi' | 'allFrom9'
 
   // Section 1: Prinsip Dasar state
   const [activePrinciple, setActivePrinciple] = useState('kelipatan-10-100');
@@ -273,7 +275,27 @@ export default function SubtractionLesson({ onPracticeOp }) {
 
   return (
     <div className="space-y-6">
-      {/* Header & Sumber Materi */}
+      <section className="qz-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <span className="text-sm font-semibold text-[var(--color-ink-charcoal)]">
+          Pilih Metode Pengurangan Mental
+        </span>
+        <SegmentedControl
+          ariaLabel="Pilih metode pengurangan mental"
+          layoutId="subtraction-method-tabs"
+          value={activeMethod}
+          onChange={setActiveMethod}
+          options={[
+            { id: 'allFrom9', label: 'Semua dari 9, Terakhir dari 10' },
+            { id: 'dekomposisi', label: 'Dekomposisi Pengurang' },
+          ]}
+        />
+      </section>
+
+      {activeMethod === 'allFrom9' ? (
+        <AllFrom9Lesson onPracticeOp={onPracticeOp} />
+      ) : (
+        <div className="space-y-6">
+          {/* Header & Sumber Materi */}
       <section className="qz-card p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-[var(--color-mist-border)]">
           <div className="flex items-start gap-3.5">
@@ -1281,6 +1303,8 @@ export default function SubtractionLesson({ onPracticeOp }) {
           </div>
         </div>
       </section>
+        </div>
+      )}
     </div>
   );
 }
