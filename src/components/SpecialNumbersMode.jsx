@@ -18,6 +18,7 @@ const STUDY_TABS = [
   { id: 'parity', label: 'Ganjil & Genap' },
   { id: 'squareCube', label: 'Kuadrat & Kubik' },
   { id: 'sequence', label: 'Deret TIU' },
+  { id: 'nthTerm', label: 'Suku ke-n (Un)' },
 ];
 
 const EXAM_CATS = [
@@ -25,6 +26,7 @@ const EXAM_CATS = [
   { id: 'parity', label: 'Ganjil/Genap' },
   { id: 'squareCube', label: 'Kuadrat/Kubik' },
   { id: 'sequence', label: 'Deret Khusus' },
+  { id: 'nthTerm', label: 'Suku ke-n' },
 ];
 
 function SpecialNumbersStudy({ onStartExam }) {
@@ -35,6 +37,12 @@ function SpecialNumbersStudy({ onStartExam }) {
   const [parB, setParB] = useState('ganjil');
   const [sqA, setSqA] = useState(47);
   const [sqB, setSqB] = useState(43);
+  const [arithA, setArithA] = useState(3);
+  const [arithB, setArithB] = useState(4);
+  const [arithN, setArithN] = useState(15);
+  const [geoA, setGeoA] = useState(2);
+  const [geoR, setGeoR] = useState(2);
+  const [geoN, setGeoN] = useState(8);
 
   const toggleSieve = (d) => {
     setSieveFilters((prev) =>
@@ -363,6 +371,177 @@ function SpecialNumbersStudy({ onStartExam }) {
               <p className="text-xs text-[var(--color-slate-veil)]">{s.tip}</p>
             </article>
           ))}
+        </section>
+      )}
+      {/* 5. Suku ke-n (Barisan Aritmatika & Geometri) */}
+      {tab === 'nthTerm' && (
+        <section className="space-y-4">
+          {/* Barisan Aritmatika */}
+          <article className="qz-card p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--color-mist-border)] pb-3">
+              <div>
+                <h2 className="text-lg font-semibold text-[var(--color-ink-charcoal)]">
+                  Suku ke-n Barisan Aritmatika
+                </h2>
+                <p className="text-xs sm:text-sm text-[var(--color-slate-veil)]">
+                  Rumus: <strong className="font-math text-[var(--color-iris-bolt)]">Un = a + (n − 1) × b</strong> (selisih antar suku selalu tetap).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onStartExam(['nthTerm'])}
+                className="qz-btn-pill min-h-[40px] px-4 text-xs inline-flex items-center gap-1.5 shrink-0 self-start"
+              >
+                <span>Uji Suku ke-n</span>
+                <IconNext className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5 text-xs">
+              <div className="space-y-1">
+                <label htmlFor="arith-a" className="block font-semibold text-[var(--color-slate-veil)]">
+                  Suku awal (a)
+                </label>
+                <input
+                  id="arith-a"
+                  type="number"
+                  value={arithA}
+                  onChange={(e) => setArithA(Number(e.target.value) || 0)}
+                  className="qz-input w-full min-h-[40px] px-3 font-math font-bold"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="arith-b" className="block font-semibold text-[var(--color-slate-veil)]">
+                  Beda (b)
+                </label>
+                <input
+                  id="arith-b"
+                  type="number"
+                  value={arithB}
+                  onChange={(e) => setArithB(Number(e.target.value) || 0)}
+                  className="qz-input w-full min-h-[40px] px-3 font-math font-bold"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="arith-n" className="block font-semibold text-[var(--color-slate-veil)]">
+                  Suku ke- (n)
+                </label>
+                <input
+                  id="arith-n"
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={arithN}
+                  onChange={(e) => setArithN(Math.max(1, Math.min(100, Number(e.target.value) || 1)))}
+                  className="qz-input w-full min-h-[40px] px-3 font-math font-bold"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-[8px] bg-[var(--color-lilac-wash)] p-4 space-y-2 font-math text-sm">
+              <p className="text-xs font-sans text-[var(--color-slate-veil)]">
+                Barisan:{' '}
+                <strong className="font-math text-[var(--color-ink-charcoal)]">
+                  {[0, 1, 2, 3, 4].map((k) => arithA + k * arithB).join(', ')}, ...
+                </strong>
+              </p>
+              <p className="font-bold text-[var(--color-deep-indigo)]">
+                U{arithN} = {arithA} + ({arithN} − 1) × {arithB} = {arithA} + {(arithN - 1) * arithB} ={' '}
+                <span className="text-lg text-[var(--color-iris-bolt)]">
+                  {arithA + (arithN - 1) * arithB}
+                </span>
+              </p>
+              <p className="text-xs font-sans text-[var(--color-slate-veil)]">
+                Jumlah {arithN} suku pertama (Sn):{' '}
+                <strong className="font-math text-[var(--color-ink-charcoal)]">
+                  {(arithN * (arithA + (arithA + (arithN - 1) * arithB))) / 2}
+                </strong>
+              </p>
+            </div>
+          </article>
+
+          {/* Barisan Geometri */}
+          <article className="qz-card p-5 sm:p-6 space-y-4">
+            <div className="space-y-1 border-b border-[var(--color-mist-border)] pb-3">
+              <h2 className="text-lg font-semibold text-[var(--color-ink-charcoal)]">
+                Suku ke-n Barisan Geometri
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--color-slate-veil)]">
+                Rumus: <strong className="font-math text-[var(--color-iris-bolt)]">Un = a × r^(n − 1)</strong> (pengali/rasio antar suku selalu tetap).
+              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5 text-xs">
+              <div className="space-y-1">
+                <label htmlFor="geo-a" className="block font-semibold text-[var(--color-slate-veil)]">
+                  Suku awal (a)
+                </label>
+                <input
+                  id="geo-a"
+                  type="number"
+                  value={geoA}
+                  onChange={(e) => setGeoA(Number(e.target.value) || 1)}
+                  className="qz-input w-full min-h-[40px] px-3 font-math font-bold"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="geo-r" className="block font-semibold text-[var(--color-slate-veil)]">
+                  Rasio (r)
+                </label>
+                <input
+                  id="geo-r"
+                  type="number"
+                  min="1"
+                  max="5"
+                  value={geoR}
+                  onChange={(e) => setGeoR(Math.max(1, Math.min(5, Number(e.target.value) || 2)))}
+                  className="qz-input w-full min-h-[40px] px-3 font-math font-bold"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="geo-n" className="block font-semibold text-[var(--color-slate-veil)]">
+                  Suku ke- (n)
+                </label>
+                <input
+                  id="geo-n"
+                  type="number"
+                  min="1"
+                  max="10"
+                  value={geoN}
+                  onChange={(e) => setGeoN(Math.max(1, Math.min(10, Number(e.target.value) || 1)))}
+                  className="qz-input w-full min-h-[40px] px-3 font-math font-bold"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-[8px] bg-[var(--color-lilac-wash)] p-4 space-y-2 font-math text-sm">
+              <p className="text-xs font-sans text-[var(--color-slate-veil)]">
+                Barisan:{' '}
+                <strong className="font-math text-[var(--color-ink-charcoal)]">
+                  {[0, 1, 2, 3, 4].map((k) => geoA * Math.pow(geoR, k)).join(', ')}, ...
+                </strong>
+              </p>
+              <p className="font-bold text-[var(--color-deep-indigo)]">
+                U{geoN} = {geoA} × {geoR}^({geoN} − 1) = {geoA} × {Math.pow(geoR, geoN - 1)} ={' '}
+                <span className="text-lg text-[var(--color-iris-bolt)]">
+                  {geoA * Math.pow(geoR, geoN - 1)}
+                </span>
+              </p>
+            </div>
+          </article>
+
+          {/* Trik Cepat CPNS */}
+          <article className="qz-card p-5 space-y-2">
+            <h3 className="text-sm font-semibold text-[var(--color-ink-charcoal)]">
+              Trik Cepat TIU CPNS: Cari Suku ke-n Tanpa Cari Suku Pertama (a)
+            </h3>
+            <p className="text-xs sm:text-sm text-[var(--color-deep-indigo)] leading-relaxed">
+              Jika diketahui <strong className="font-math">U3 = 11</strong> dan <strong className="font-math">U7 = 23</strong>, ditanya <strong className="font-math">U10</strong>:
+            </p>
+            <p className="p-3 rounded-[6px] bg-[var(--color-chalk-canvas)] border border-[var(--color-mist-border)] font-math text-xs sm:text-sm text-[var(--color-iris-bolt)] font-semibold">
+              b = (23 − 11) ÷ (7 − 3) = 12 ÷ 4 = 3 → U10 = U7 + (10 − 7) × 3 = 23 + 9 = 32
+            </p>
+          </article>
         </section>
       )}
     </div>

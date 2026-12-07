@@ -71,9 +71,60 @@ function findSmallestFactor(n) {
   return n;
 }
 
-export function generateSpecialNumberQuestion(categories = ['prime', 'parity', 'squareCube', 'sequence']) {
-  const active = categories.length ? categories : ['prime', 'parity', 'squareCube', 'sequence'];
+export function generateSpecialNumberQuestion(
+  categories = ['prime', 'parity', 'squareCube', 'sequence', 'nthTerm']
+) {
+  const active = categories.length
+    ? categories
+    : ['prime', 'parity', 'squareCube', 'sequence', 'nthTerm'];
   const cat = active[Math.floor(Math.random() * active.length)];
+
+  // 0. Suku ke-n (Barisan Aritmatika & Geometri)
+  if (cat === 'nthTerm') {
+    const isGeo = Math.random() < 0.35;
+    if (isGeo) {
+      const a = randInt(1, 5);
+      const r = randInt(2, 3);
+      const n = r === 2 ? randInt(5, 8) : randInt(4, 6);
+      const ans = a * Math.pow(r, n - 1);
+      const preview = [a, a * r, a * r * r, a * r * r * r];
+      const opts = new Set([ans]);
+      const candidates = [ans * r, Math.max(2, Math.round(ans / r)), ans + a * r, ans - a];
+      candidates.forEach((c) => {
+        if (opts.size < 4 && c > 0 && c !== ans) opts.add(c);
+      });
+      while (opts.size < 4) opts.add(ans + randInt(2, 20));
+      return {
+        category: 'nthTerm',
+        prompt: `Tentukan suku ke-${n} (U${n}) dari barisan geometri:`,
+        display: `${preview.join(', ')}, ...`,
+        options: [...opts].sort(() => Math.random() - 0.5).map(String),
+        answer: String(ans),
+        proof: `a = ${a}, rasio r = ${r}. U${n} = ${a} × ${r}^(${n} − 1) = ${a} × ${Math.pow(r, n - 1)} = ${ans}.`,
+        text: `U${n} dari ${preview.join(', ')}, ...`,
+      };
+    }
+
+    const a = randInt(2, 15);
+    const b = randInt(2, 9);
+    const n = randInt(8, 20);
+    const ans = a + (n - 1) * b;
+    const preview = [a, a + b, a + 2 * b, a + 3 * b];
+    const opts = new Set([ans]);
+    [ans + b, ans - b, ans + 2 * b, a + n * b].forEach((c) => {
+      if (opts.size < 4 && c > 0 && c !== ans) opts.add(c);
+    });
+    while (opts.size < 4) opts.add(ans + randInt(1, 12));
+    return {
+      category: 'nthTerm',
+      prompt: `Tentukan suku ke-${n} (U${n}) dari barisan aritmatika:`,
+      display: `${preview.join(', ')}, ...`,
+      options: [...opts].sort(() => Math.random() - 0.5).map(String),
+      answer: String(ans),
+      proof: `a = ${a}, beda b = ${b}. U${n} = ${a} + (${n} − 1) × ${b} = ${a} + ${(n - 1) * b} = ${ans}.`,
+      text: `U${n} dari ${preview.join(', ')}, ...`,
+    };
+  }
 
   // 1. Bilangan Prima vs Komposit
   if (cat === 'prime') {
