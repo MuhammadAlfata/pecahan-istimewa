@@ -1,9 +1,10 @@
 import { motion } from 'motion/react';
 import { useSmoothScroll } from '../lib/motion';
-import { IconPractice, IconRank, IconReport, IconTeacher } from './Icons';
+import { IconClock, IconPractice, IconRank, IconReport, IconTeacher } from './Icons';
 
 const NAV_ITEMS = [
   { id: 'latihan', label: 'Latihan', icon: IconPractice },
+  { id: 'pomodoro', label: 'Pomodoro', icon: IconClock },
   { id: 'peringkat', label: 'Peringkat', icon: IconRank },
   { id: 'rapor', label: 'Rapor', icon: IconReport },
   { id: 'guru', label: 'Guru', icon: IconTeacher },
@@ -55,11 +56,10 @@ export default function Shell({ activeTab, onSelectTab, user, onLogout, onOpenLo
                   type="button"
                   onClick={() => onSelectTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative h-full px-4 inline-flex items-center gap-2 text-sm transition-colors ${
-                    isActive
+                  className={`relative h-full px-4 inline-flex items-center gap-2 text-sm transition-colors ${isActive
                       ? 'font-semibold text-[var(--color-iris-bolt)]'
                       : 'font-normal text-[var(--color-ink-charcoal)] hover:text-[var(--color-iris-bolt)]'
-                  }`}
+                    }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   <span>{item.label}</span>
@@ -117,37 +117,36 @@ export default function Shell({ activeTab, onSelectTab, user, onLogout, onOpenLo
         aria-label="Navigasi bawah"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--color-paper-white)] border-t border-[var(--color-mist-border)] shadow-[var(--shadow-md)] pb-[env(safe-area-inset-bottom)]"
       >
-        <ul className="grid grid-cols-4 h-16 px-1.5 py-1.5 gap-1">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <li key={item.id} className="h-full">
-                <button
-                  type="button"
-                  onClick={() => onSelectTab(item.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`w-full h-full rounded-[8px] flex flex-col items-center justify-center gap-0.5 text-xs relative z-0 transition-colors ${
-                    isActive
-                      ? 'text-[var(--color-iris-bolt)] font-semibold'
-                      : 'text-[var(--color-slate-veil)] font-normal hover:text-[var(--color-ink-charcoal)]'
-                  }`}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="mobile-bottom-pill"
-                      transition={spring}
-                      className="absolute inset-0 rounded-[8px] bg-[var(--color-lilac-wash)] -z-10"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <Icon className="w-5 h-5" />
-                  <span>{item.label}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+          <ul className="grid grid-cols-5 h-16 px-1.5 py-1.5 gap-1">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <li key={item.id} className="h-full">
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`w-full h-full rounded-[8px] flex flex-col items-center justify-center gap-0.5 text-xs relative z-0 transition-colors ${isActive
+                        ? 'text-[var(--color-iris-bolt)] font-semibold'
+                        : 'text-[var(--color-slate-veil)] font-normal hover:text-[var(--color-ink-charcoal)]'
+                      }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="mobile-bottom-pill"
+                        transition={spring}
+                        className="absolute inset-0 rounded-[8px] bg-[var(--color-lilac-wash)] -z-10"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <Icon className="w-5 h-5" />
+                    <span>{item.label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
       </nav>
     </div>
   );

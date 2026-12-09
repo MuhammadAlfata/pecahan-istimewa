@@ -6,6 +6,7 @@ import DuelMode from './components/DuelMode';
 import FractionsTopic from './components/FractionsTopic';
 import LeaderboardView from './components/LeaderboardView';
 import Modal from './components/Modal';
+import PomodoroTool from './components/PomodoroTool';
 import PracticeMenu from './components/PracticeMenu';
 import ReportView from './components/ReportView';
 import Shell from './components/Shell';
@@ -19,6 +20,7 @@ const TeacherView = lazy(() => import('./components/TeacherView'));
 
 function getInitialTabFromPath() {
   const path = window.location.pathname.toLowerCase();
+  if (path.startsWith('/pomodoro')) return 'pomodoro';
   if (path.startsWith('/peringkat')) return 'peringkat';
   if (path.startsWith('/rapor') || path.includes('admin.html')) return 'rapor';
   if (path.startsWith('/guru')) return 'guru';
@@ -26,6 +28,7 @@ function getInitialTabFromPath() {
 }
 
 function getPathForTab(tab) {
+  if (tab === 'pomodoro') return '/pomodoro';
   if (tab === 'peringkat') return '/peringkat';
   if (tab === 'rapor') return '/rapor';
   if (tab === 'guru') return '/guru';
@@ -139,6 +142,9 @@ function StudioRoutes() {
   const viewKey = activeTab === 'latihan' ? `latihan-${activeTopic || 'menu'}` : activeTab;
 
   const renderContent = () => {
+    if (activeTab === 'pomodoro') {
+      return <PomodoroTool />;
+    }
     if (activeTab === 'peringkat') {
       return <LeaderboardView user={user} onLogin={openLogin} onProfile={setUser} />;
     }
