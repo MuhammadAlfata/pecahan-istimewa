@@ -4,14 +4,15 @@ import { motion } from 'motion/react';
 import { fetchLeaderboard, fetchUserAnalytics } from '../lib/api';
 import { useSmoothScroll } from '../lib/motion';
 import { computeStreakStats } from '../lib/streak';
+import { useLanguage } from '../lib/i18n';
 import { IconCheck, IconNext } from './Icons';
 
 const TOPIC_CARDS = [
   {
     id: 'fractions',
-    title: 'Pecahan Istimewa',
-    subtitle: 'Hafalkan kartu pecahan, desimal, dan persen, lalu uji kecepatanmu.',
-    cta: 'Buka Pecahan Istimewa',
+    titleKey: 'topicFractionsTitle',
+    subtitleKey: 'topicFractionsSub',
+    ctaKey: 'topicFractionsCta',
     pastel: 'var(--pastel-violet)',
     modes: 'Belajar · Ujian',
     frontLabel: 'Kartu Pecahan',
@@ -20,9 +21,9 @@ const TOPIC_CARDS = [
   },
   {
     id: 'speedMath',
-    title: 'Hitung Cepat',
-    subtitle: 'Pelajari trik tambah, kurang, kali, bagi, lalu ukur kemampuan di ujian diagnostik.',
-    cta: 'Buka Hitung Cepat',
+    titleKey: 'topicSpeedTitle',
+    subtitleKey: 'topicSpeedSub',
+    ctaKey: 'topicSpeedCta',
     pastel: 'var(--pastel-peach)',
     modes: 'Belajar · Ujian',
     frontLabel: 'Operasi + − × ÷',
@@ -31,9 +32,9 @@ const TOPIC_CARDS = [
   },
   {
     id: 'divisibility',
-    title: 'Aturan Pembagian',
-    subtitle: 'Pahami ciri bilangan habis dibagi 2 sampai 8 beserta pembuktian tiap soal.',
-    cta: 'Buka Aturan Pembagian',
+    titleKey: 'topicDivTitle',
+    subtitleKey: 'topicDivSub',
+    ctaKey: 'topicDivCta',
     pastel: 'var(--pastel-cyan)',
     modes: 'Belajar · Ujian',
     frontLabel: 'Pembagi 2 sampai 8',
@@ -42,9 +43,9 @@ const TOPIC_CARDS = [
   },
   {
     id: 'specialNumbers',
-    title: 'Bilangan Khusus',
-    subtitle: 'Pelajari prima 1–100, paritas ganjil/genap, kuadrat, kubik, dan deret khusus TIU CPNS.',
-    cta: 'Buka Bilangan Khusus',
+    titleKey: 'topicSpecialTitle',
+    subtitleKey: 'topicSpecialSub',
+    ctaKey: 'topicSpecialCta',
     pastel: 'var(--pastel-violet)',
     modes: 'Belajar · Ujian TIU',
     frontLabel: 'TIU CPNS',
@@ -53,9 +54,9 @@ const TOPIC_CARDS = [
   },
   {
     id: 'duel',
-    title: 'Mode Duel Online',
-    subtitle: 'Bagikan kode room ke teman dan tanding tarik tambang secara langsung.',
-    cta: 'Mulai Duel Online',
+    titleKey: 'topicDuelTitle',
+    subtitleKey: 'topicDuelSub',
+    ctaKey: 'topicDuelCta',
     pastel: 'var(--pastel-magenta)',
     modes: 'Kode Room · Tarik Tambang',
     frontLabel: 'Tantang Online',
@@ -73,6 +74,7 @@ export default function PracticeMenu({
   onOpenLeaderboard,
 }) {
   const { prefersReducedMotion } = useSmoothScroll();
+  const { t } = useLanguage();
   const [topLeaders, setTopLeaders] = useState([]);
   const [userSessions, setUserSessions] = useState([]);
   const containerRef = useRef(null);
@@ -124,17 +126,17 @@ export default function PracticeMenu({
         <section className="qz-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5">
             <h1 className="text-xl sm:text-2xl font-semibold text-[var(--color-ink-charcoal)]">
-              Selamat datang,{' '}
+              {t('welcome')}{' '}
               <span className="text-[var(--color-iris-bolt)] font-bold">{user.nama}</span>!
             </h1>
             <p className="text-sm text-[var(--color-slate-veil)]">
-              Pilih topik di bawah. Di setiap topik tersedia mode Belajar, Latihan, dan Ujian.{' '}
+              {t('welcomeSub')}{' '}
               <button
                 type="button"
                 onClick={onLogout}
                 className="text-[var(--color-iris-bolt)] hover:underline ml-1"
               >
-                Keluar
+                {t('signOut')}
               </button>
             </p>
           </div>
@@ -144,7 +146,7 @@ export default function PracticeMenu({
             onClick={onOpenReport}
             className="qz-btn-pill-outline min-h-[42px] px-5 py-2 text-sm inline-flex items-center justify-center gap-2 shrink-0"
           >
-            <span>Lihat Rapor Statistik</span>
+            <span>{t('viewReport')}</span>
             <IconNext className="w-4 h-4" />
           </button>
         </section>
@@ -152,10 +154,10 @@ export default function PracticeMenu({
         <section className="qz-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-xl sm:text-2xl font-semibold text-[var(--color-ink-charcoal)]">
-              Pilih Topik Belajar &amp; Latihan
+              {t('chooseTopicTitle')}
             </h1>
             <p className="text-sm text-[var(--color-slate-veil)]">
-              Kamu bisa langsung belajar sekarang, atau masuk dengan akun supaya skor ujianmu tercatat di Rapor.
+              {t('chooseTopicSub')}
             </p>
           </div>
 
@@ -165,14 +167,14 @@ export default function PracticeMenu({
               onClick={() => onOpenAuth('login')}
               className="qz-btn-pill min-h-[42px] px-5 py-2 text-sm"
             >
-              Masuk
+              {t('signIn')}
             </button>
             <button
               type="button"
               onClick={() => onOpenAuth('register')}
               className="qz-btn-pill-outline min-h-[42px] px-5 py-2 text-sm"
             >
-              Daftar Akun
+              {t('register')}
             </button>
           </div>
         </section>
@@ -189,14 +191,14 @@ export default function PracticeMenu({
               {streak.currentStreak}
             </span>
             <span className="text-[10px] font-semibold text-[var(--color-deep-indigo)]">
-              Hari Streak
+              {t('streakDays')}
             </span>
           </div>
           <div className="space-y-1">
             <p className="text-sm font-semibold text-[var(--color-ink-charcoal)]">
               {streak.todayDone
-                ? 'Target latihan hari ini tercapai!'
-                : `Target harian: ${streak.todayQuestions}/${streak.dailyQuestionTarget} soal atau ${streak.todayStudyMin}/${streak.dailyMinTarget} menit`}
+                ? t('dailyTargetDone')
+                : `${t('dailyTargetPrefix')} ${streak.todayQuestions}/${streak.dailyQuestionTarget} ${t('questionsWord')} ${t('orWord')} ${streak.todayStudyMin}/${streak.dailyMinTarget} ${t('minutesWord')}`}
             </p>
             <div className="w-48 sm:w-64 h-1.5 rounded-[200px] bg-[var(--color-mist-border)] overflow-hidden">
               <div
@@ -260,15 +262,15 @@ export default function PracticeMenu({
                 <div className="space-y-4">
                   <div className="space-y-1.5">
                     <h2 className="text-2xl font-bold leading-snug text-[var(--color-ink-charcoal)]">
-                      {card.title}
+                      {t(card.titleKey)}
                     </h2>
                     <p className="text-sm font-normal leading-relaxed text-[var(--color-deep-indigo)]">
-                      {card.subtitle}
+                      {t(card.subtitleKey)}
                     </p>
                   </div>
 
                   <span className="qz-btn-pill w-full min-h-[46px] px-5 py-2.5 text-sm inline-flex items-center justify-center gap-2">
-                    <span>{card.cta}</span>
+                    <span>{t(card.ctaKey)}</span>
                     <IconNext className="w-4 h-4" />
                   </span>
                 </div>

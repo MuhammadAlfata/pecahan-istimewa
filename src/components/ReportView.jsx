@@ -5,6 +5,7 @@ import { fetchUserAnalytics } from '../lib/api';
 import { AnimatedNumber, SegmentedControl, useSmoothScroll } from '../lib/motion';
 import { computeStreakStats } from '../lib/streak';
 import { formatStudyDuration, getAppStudyDurationMs } from '../lib/studyTime';
+import { useLanguage } from '../lib/i18n';
 import { IconAlert, IconCheck, IconClock, IconNext } from './Icons';
 import {
   OperationHeatmapPanel,
@@ -273,6 +274,28 @@ function SessionFatigueCurve({ sessionQuestions }) {
 }
 
 export default function ReportView({ user, onOpenLogin, onStartPractice }) {
+  const { t } = useLanguage();
+  const timeFilters = useMemo(
+    () => [
+      { id: 'all', label: t('filterAll') },
+      { id: 'week', label: t('filterWeek') },
+      { id: 'month', label: t('filterMonth') },
+      { id: 'year', label: t('filterYear') },
+    ],
+    [t]
+  );
+  const operationFilters = useMemo(
+    () => [
+      { id: 'all', label: t('opAll') },
+      { id: 'add', label: t('opAdd') },
+      { id: 'sub', label: t('opSub') },
+      { id: 'mul', label: t('opMul') },
+      { id: 'div', label: t('opDiv') },
+      { id: 'fractions', label: t('opFractions') },
+      { id: 'specialNumbers', label: t('opSpecial') },
+    ],
+    [t]
+  );
   const [sessions, setSessions] = useState([]);
   const [status, setStatus] = useState('idle');
   const [errorMsg, setErrorMsg] = useState('');
@@ -517,10 +540,10 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
     return (
       <div className="qz-card p-6 sm:p-8 space-y-4 max-w-xl mx-auto text-center">
         <h1 className="text-xl sm:text-2xl font-semibold text-[var(--color-ink-charcoal)]">
-          Rapor Diagnostik Siswa
+          {t('reportGuestTitle')}
         </h1>
         <p className="text-sm text-[var(--color-slate-veil)] leading-relaxed">
-          Masuk ke akunmu untuk melihat peta diagnostik nilai tempat, heatmap kelemahan fakta dasar, kurva kelelahan sesi, dan jejak soal bermasalah.
+          {t('reportGuestSub')}
         </p>
         <div className="pt-2">
           <button
@@ -528,7 +551,7 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
             onClick={onOpenLogin}
             className="qz-btn-pill min-h-[44px] px-6 text-sm"
           >
-            Masuk Akun
+            {t('signIn')}
           </button>
         </div>
       </div>
@@ -541,10 +564,10 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[var(--color-mist-border)] pb-4">
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-semibold text-[var(--color-ink-charcoal)]">
-            Rapor &amp; Diagnostik Kelemahan
+            {t('reportTitle')}
           </h1>
           <p className="text-sm text-[var(--color-slate-veil)]">
-            Peta diagnostik pembelajaran matematika untuk{' '}
+            {t('reportSub')}{' '}
             <span className="font-semibold text-[var(--color-ink-charcoal)]">{user.nama}</span>.
           </p>
         </div>
@@ -555,7 +578,7 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
             layoutId="report-time-filter"
             value={timeFilter}
             onChange={setTimeFilter}
-            options={TIME_FILTERS}
+            options={timeFilters}
           />
         </div>
       </header>
@@ -563,9 +586,9 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
       {/* Filter Kategori Operasi Hitung */}
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter jenis operasi">
         <span className="text-xs font-semibold text-[var(--color-slate-veil)] mr-1">
-          Pilih Operasi:
+          {t('chooseOp')}
         </span>
-        {OPERATION_FILTERS.map((item) => {
+        {operationFilters.map((item) => {
           const active = opFilter === item.id;
           return (
             <button
@@ -587,10 +610,10 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
       <section aria-label="Kelemahan paling prioritas" className="space-y-2">
         <div className="flex items-center justify-between text-xs">
           <h2 className="text-sm font-semibold text-[var(--color-ink-charcoal)]">
-            Prioritas Perbaikan Hari Ini
+            {t('priorityTitle')}
           </h2>
           <span className="text-[var(--color-slate-veil)]">
-            Dihitung otomatis dari riwayat ujian
+            {t('priorityAuto')}
           </span>
         </div>
 
@@ -644,21 +667,21 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
       {/* Metrik Agregat Ringkas (Dipadatkan) */}
       <section aria-label="Statistik utama" className="qz-card grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 divide-x divide-[var(--color-mist-border)] overflow-hidden">
         <div className="p-3 sm:p-3.5">
-          <p className="text-[11px] text-[var(--color-slate-veil)]">Total sesi ujian</p>
+          <p className="text-[11px] text-[var(--color-slate-veil)]">{t('statSessions')}</p>
           <AnimatedNumber
             value={stats.totalSessions}
             className="font-math text-2xl font-bold text-[var(--color-ink-charcoal)] block mt-0.5"
           />
         </div>
         <div className="p-3 sm:p-3.5">
-          <p className="text-[11px] text-[var(--color-slate-veil)]">Rata-rata skor</p>
+          <p className="text-[11px] text-[var(--color-slate-veil)]">{t('statAvgScore')}</p>
           <AnimatedNumber
             value={stats.avgScore}
             className="font-math text-2xl font-bold text-[var(--color-iris-bolt)] block mt-0.5"
           />
         </div>
         <div className="p-3 sm:p-3.5">
-          <p className="text-[11px] text-[var(--color-slate-veil)]">Akurasi jawaban</p>
+          <p className="text-[11px] text-[var(--color-slate-veil)]">{t('statAccuracy')}</p>
           <AnimatedNumber
             value={stats.accuracy}
             suffix="%"
@@ -666,13 +689,13 @@ export default function ReportView({ user, onOpenLogin, onStartPractice }) {
           />
         </div>
         <div className="p-3 sm:p-3.5">
-          <p className="text-[11px] text-[var(--color-slate-veil)]">Waktu respon rata-rata</p>
+          <p className="text-[11px] text-[var(--color-slate-veil)]">{t('statAvgSpeed')}</p>
           <p className="font-math text-2xl font-bold text-[var(--color-ink-charcoal)] mt-0.5">
             {stats.avgSpeedSec}s
           </p>
         </div>
         <div className="p-3 sm:p-3.5 col-span-2 lg:col-span-1">
-          <p className="text-[11px] text-[var(--color-slate-veil)]">Durasi belajar di app</p>
+          <p className="text-[11px] text-[var(--color-slate-veil)]">{t('statStudyTime')}</p>
           <p className="font-math text-2xl font-bold text-[var(--color-ink-charcoal)] mt-0.5">
             {stats.totalLearningLabel}
           </p>

@@ -13,6 +13,7 @@ import Shell from './components/Shell';
 import SpecialNumbersMode from './components/SpecialNumbersMode';
 import SpeedMath from './components/SpeedMath';
 import { fetchAuthUser, loginUser, logoutUser, registerUser } from './lib/api';
+import { LanguageProvider } from './lib/i18n';
 import { SmoothScrollProvider, useSmoothScroll } from './lib/motion';
 import { addActiveStudyMs } from './lib/studyTime';
 
@@ -241,8 +242,10 @@ function StudioRoutes() {
 
 export default function App() {
   return (
-    <SmoothScrollProvider>
-      <StudioRoutes />
-    </SmoothScrollProvider>
+    <LanguageProvider>
+      <SmoothScrollProvider>
+        <StudioRoutes />
+      </SmoothScrollProvider>
+    </LanguageProvider>
   );
 }

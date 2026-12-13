@@ -1,17 +1,19 @@
 import { motion } from 'motion/react';
 import { useSmoothScroll } from '../lib/motion';
+import { useLanguage } from '../lib/i18n';
 import { IconClock, IconPractice, IconRank, IconReport, IconTeacher } from './Icons';
 
 const NAV_ITEMS = [
-  { id: 'latihan', label: 'Latihan', icon: IconPractice },
+  { id: 'latihan', labelKey: 'navPractice', icon: IconPractice },
   { id: 'pomodoro', label: 'Pomodoro', icon: IconClock },
-  { id: 'peringkat', label: 'Peringkat', icon: IconRank },
-  { id: 'rapor', label: 'Rapor', icon: IconReport },
-  { id: 'guru', label: 'Guru', icon: IconTeacher },
+  { id: 'peringkat', labelKey: 'navRank', icon: IconRank },
+  { id: 'rapor', labelKey: 'navReport', icon: IconReport },
+  { id: 'guru', labelKey: 'navTeacher', icon: IconTeacher },
 ];
 
 export default function Shell({ activeTab, onSelectTab, user, onLogout, onOpenLogin, children }) {
   const { prefersReducedMotion } = useSmoothScroll();
+  const { lang, setLang, t } = useLanguage();
 
   const spring = prefersReducedMotion
     ? { duration: 0.01 }
@@ -23,7 +25,7 @@ export default function Shell({ activeTab, onSelectTab, user, onLogout, onOpenLo
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-[200px] focus:bg-[var(--color-iris-bolt)] focus:text-white focus:font-semibold"
       >
-        Lewati ke konten utama
+        {t('skipToMain')}
       </a>
 
       {/* Quizlet Top Navigation Bar (#ffffff, height 56px, subtle shadow, centered 1200px) */}
@@ -62,7 +64,7 @@ export default function Shell({ activeTab, onSelectTab, user, onLogout, onOpenLo
                     }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <span>{item.labelKey ? t(item.labelKey) : item.label}</span>
                   {isActive && (
                     <motion.span
                       layoutId="desktop-top-underline"
@@ -76,28 +78,60 @@ export default function Shell({ activeTab, onSelectTab, user, onLogout, onOpenLo
             })}
           </nav>
 
-          {/* Right User / Auth Action */}
-          <div className="flex items-center gap-3">
+          {/* Right User / Auth Action + Language Switch */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div
+              role="group"
+              aria-label="Language switch"
+              className="inline-flex items-center rounded-[200px] bg-[var(--color-chalk-canvas)] border border-[var(--color-mist-border)] p-0.5 text-[11px] font-bold"
+            >
+              <button
+                type="button"
+                onClick={() => setLang('id')}
+                aria-pressed={lang === 'id'}
+                className={`px-2.5 py-1 rounded-[200px] transition-colors ${
+                  lang === 'id'
+                    ? 'bg-[var(--color-iris-bolt)] text-white'
+                    : 'text-[var(--color-slate-veil)] hover:text-[var(--color-ink-charcoal)]'
+                }`}
+              >
+                ID
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                aria-pressed={lang === 'en'}
+                className={`px-2.5 py-1 rounded-[200px] transition-colors ${
+                  lang === 'en'
+                    ? 'bg-[var(--color-iris-bolt)] text-white'
+                    : 'text-[var(--color-slate-veil)] hover:text-[var(--color-ink-charcoal)]'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+
             {user ? (
               <>
                 <span className="hidden sm:inline-block text-sm text-[var(--color-slate-veil)] max-w-[150px] truncate">
-                  Halo, <strong className="font-semibold text-[var(--color-ink-charcoal)]">{user.nama}</strong>
+                  {t('hello')}{' '}
+                  <strong className="font-semibold text-[var(--color-ink-charcoal)]">{user.nama}</strong>
                 </span>
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="min-h-[40px] px-3 text-sm font-normal text-[var(--color-iris-bolt)] hover:underline"
+                  className="min-h-[40px] px-2.5 text-sm font-normal text-[var(--color-iris-bolt)] hover:underline"
                 >
-                  Keluar
+                  {t('signOut')}
                 </button>
               </>
             ) : (
               <button
                 type="button"
                 onClick={onOpenLogin}
-                className="qz-btn-pill min-h-[40px] px-5 py-2 text-sm"
+                className="qz-btn-pill min-h-[40px] px-4 sm:px-5 py-2 text-sm"
               >
-                Masuk
+                {t('signIn')}
               </button>
             )}
           </div>
@@ -141,7 +175,7 @@ export default function Shell({ activeTab, onSelectTab, user, onLogout, onOpenLo
                       />
                     )}
                     <Icon className="w-5 h-5" />
-                    <span>{item.label}</span>
+                    <span>{item.labelKey ? t(item.labelKey) : item.label}</span>
                   </button>
                 </li>
               );
